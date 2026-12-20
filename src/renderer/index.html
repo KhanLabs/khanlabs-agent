@@ -151,6 +151,35 @@
     .rail-entry:not(.active):not(:hover):not(:focus-within) .rail-entry-actions { opacity: 0; }
     .rail-entry-actions { transition: opacity var(--quick) ease; }
 
+    /* account avatars: initials on one of Amanah's soft icon colours, so each
+       account is recognisable with its name folded away */
+    :root { --t0: #1D5FA8; --t1: #5B3FB5; --t2: #8F5A0B; --t3: #9D2D6B; --t4: #0F766E; }
+    :root[data-theme="dark"] { --t0: #7DB4F0; --t1: #B29CF2; --t2: #E6BA6B; --t3: #EC9CC6; --t4: #2DD4BF; }
+    .avatar-initials { position: relative; font-size: 15px; font-weight: 600; letter-spacing: .5px; }
+    .tone-0 { --tone: var(--t0); } .tone-1 { --tone: var(--t1); } .tone-2 { --tone: var(--t2); } .tone-3 { --tone: var(--t3); } .tone-4 { --tone: var(--t4); }
+    .avatar-initials, .rail-entry.active .avatar-initials { color: var(--tone); background: color-mix(in srgb, var(--tone) 16%, var(--card)); }
+    .avatar-badge {
+      position: absolute; right: -3px; bottom: -3px; width: 18px; height: 18px; border-radius: 50%;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: var(--card); color: var(--muted); box-shadow: 0 0 0 2px var(--paper);
+    }
+
+    /* the fold button, and the folded list: one avatar per account, the name on hover */
+    .rail-head { display: flex; justify-content: flex-end; padding: 0 0 2px; }
+    .rail-fold { width: 36px; height: 36px; }
+    .account-rail { transition: width .22s cubic-bezier(.2, .9, .3, 1); }
+    .account-rail.collapsed { width: 64px; padding-right: 0; overflow-x: hidden; }
+    .account-rail.collapsed .rail-head { justify-content: center; }
+    .account-rail.collapsed .rail-entry { padding: 8px 0; align-items: center; }
+    .account-rail.collapsed .rail-entry-top { justify-content: center; }
+    .account-rail.collapsed .rail-entry-text,
+    .account-rail.collapsed .rail-entry-actions,
+    .account-rail.collapsed .week,
+    .account-rail.collapsed .week-label { display: none; }
+    .account-rail.collapsed .rail-section-label { font-size: 0; padding: 10px 0 4px; margin: 0 14px; border-top: 1px solid var(--border); }
+    .account-rail.collapsed .rail-add { width: 44px; height: 44px; padding: 0; align-self: center; }
+    .account-rail.collapsed .rail-add span { display: none; }
+
     /* the last 14 days as small bars, only on the open account (like Amanah's week card) */
     .week { display: flex; align-items: flex-end; gap: 3px; height: 28px; margin: 12px 6px 2px 52px; }
     .week i { flex: 1; min-height: 3px; border-radius: 2px; background: var(--raised); transform-origin: bottom; animation: grow .4s var(--spring) both; }

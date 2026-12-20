@@ -25,6 +25,8 @@ function initLedgerView(root: HTMLElement): void {
   // Rows rise in once, on the first real load — not on every re-render from
   // typing in search or pinning, which would make the list flicker.
   let hasAnimatedIn = false;
+  // The account list can fold down to one avatar per account (remembered).
+  let railCollapsed = loadRailCollapsed();
 
   ledgerEl.innerHTML = `
     <div class="ledger-toolbar">
@@ -138,6 +140,36 @@ function initLedgerView(root: HTMLElement): void {
     return `<div class="week" aria-hidden="true">${bars}</div><div class="week-label">${total} in the last 14 days</div>`;
   }
 
+  function loadRailCollapsed(): boolean {
+    try {
+      return localStorage.getItem('ao-rail-collapsed') === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  // Each account gets its own avatar: its initials, on one of Amanah's soft
+  // icon colours picked from its name, so the folded list still tells the
+  // accounts apart at a glance. The same name always gets the same colour.
+  function initialsFor(name: string): string {
+    // "work-laptop" -> WL, "personal" -> P, "work2" -> W2
+    const parts = name.split(/[\s._-]+/).filter(Boolean);
+    if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+    const digit = name.match(/\d+$/);
+    return (name[0] + (digit ? digit[0].slice(-1) : '')).toUpperCase();
+  }
+
+  function toneFor(name: string): number {
+    let hash = 0;
+    for (let i = 0; i < name.length; i += 1) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
+    return hash % 5;
+  }
+
+  function accountAvatarHtml(acct: AccountEntry): string {
+    const badge = acct.mode === 'api_env' ? `<span class="avatar-badge" title="API key">${icon('key', 11)}</span>` : '';
+    return `<span class="avatar avatar-initials tone-${toneFor(acct.name)}">${initialsFor(acct.name)}${badge}</span>`;
+  }
+
   function buildRailEntry(acct: AccountEntry): HTMLElement {
     const isActive = selectedAccount === acct.name;
     const entry = document.createElement('div');
@@ -149,9 +181,11 @@ function initLedgerView(root: HTMLElement): void {
     const top = document.createElement('div');
     top.className = 'rail-entry-top';
 
-    const avatar = document.createElement('span');
-    avatar.className = 'avatar';
-    avatar.innerHTML = icon(acct.mode === 'api_env' ? 'key' : 'person', 22);
+    entry.title = acct.email ? `${acct.name} · ${acct.email}` : acct.name;
+    entry.setAttribute('aria-label', acct.name);
+    const avatarHolder = document.createElement('span');
+    avatarHolder.innerHTML = accountAvatarHtml(acct);
+    const avatar = avatarHolder.firstElementChild as HTMLElement;
 
     const text = document.createElement('div');
     text.className = 'rail-entry-text';
@@ -219,12 +253,36 @@ function initLedgerView(root: HTMLElement): void {
 
   function renderRail(): void {
     railEl.textContent = '';
+    railEl.classList.toggle('collapsed', railCollapsed);
+
+    const head = document.createElement('div');
+    head.className = 'rail-head';
+    const foldBtn = document.createElement('button');
+    foldBtn.className = 'round-btn tap rail-fold';
+    foldBtn.innerHTML = icon(railCollapsed ? 'chevron-right' : 'chevron-left', 22);
+    foldBtn.title = railCollapsed ? 'Show account names' : 'Fold the account list';
+    foldBtn.setAttribute('aria-label', foldBtn.title);
+    foldBtn.setAttribute('aria-expanded', String(!railCollapsed));
+    foldBtn.addEventListener('click', () => {
+      railCollapsed = !railCollapsed;
+      try {
+        localStorage.setItem('ao-rail-collapsed', railCollapsed ? '1' : '0');
+      } catch {
+        // best-effort persistence only
+      }
+      renderRail();
+      railEl.querySelector<HTMLButtonElement>('.rail-fold')?.focus();
+    });
+    head.appendChild(foldBtn);
+    railEl.appendChild(head);
 
     const allEntry = document.createElement('div');
     allEntry.className = `rail-entry tap${selectedAccount === null ? ' active' : ''}`;
     allEntry.tabIndex = 0;
     allEntry.setAttribute('role', 'button');
     allEntry.setAttribute('aria-pressed', String(selectedAccount === null));
+    allEntry.title = 'All accounts';
+    allEntry.setAttribute('aria-label', 'All accounts');
     allEntry.innerHTML = `
       <div class="rail-entry-top">
         <span class="avatar">${icon('layers', 22)}</span>
@@ -263,6 +321,8 @@ function initLedgerView(root: HTMLElement): void {
     addRow.style.background = 'transparent';
     addRow.style.font = 'inherit';
     addRow.innerHTML = `${icon('plus', 20)}<span>Add account</span>`;
+    addRow.title = 'Add account';
+    addRow.setAttribute('aria-label', 'Add account');
     addRow.addEventListener('click', () => openAddAccountPanel());
     railEl.appendChild(addRow);
   }
