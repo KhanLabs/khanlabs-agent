@@ -533,6 +533,45 @@
     footer.about { height: 24px; font-size: 11px; }
     footer.about .heart svg { width: 12px; height: 12px; }
 
+    /* ---- narrow window ----
+       The window opens narrow (about 600 wide), so the session list adapts
+       to its own width: the row icon goes first, then Resume becomes a round
+       play button, then the toolbar drops words it can live without. */
+    .ledger { container-type: inline-size; }
+    .ledger-toolbar { flex-wrap: nowrap; }
+    @container (max-width: 560px) {
+      .session-row .avatar { display: none; }
+      .resume-as { display: none !important; }
+      .ledger-search-field input[type=text] { font-size: 13px; }
+    }
+    @container (max-width: 460px) {
+      .session-row .btn-primary { width: 32px; height: 32px; padding: 0; border-radius: 50%; }
+      .session-row .btn-primary span { display: none; }
+      .session-row .btn-primary svg { margin: 0; }
+      #ledger-pinned-filter span { display: none; }
+      #ledger-pinned-filter { width: 32px; padding: 0; justify-content: center; }
+      .ledger-toolbar select { width: 44px; padding: 0; color: transparent; background-position: center; }
+      .ledger-toolbar select option { color: var(--ink); }
+      .session-snippet { display: none; }
+    }
+    /* In a narrow window the opened account list floats over the sessions
+       instead of squeezing them, and folds itself again once you pick one. */
+    @media (max-width: 640px) {
+      main.layout { position: relative; }
+      main.layout:has(.account-rail:not(.collapsed)) { padding-left: 64px; }
+      .account-rail:not(.collapsed) {
+        position: absolute; z-index: 50; left: 8px; top: 0; bottom: 8px;
+        width: 248px; padding: 8px;
+        background: var(--paper); border-radius: 20px;
+        box-shadow: 0 0 0 1px var(--border), 0 18px 44px -14px rgb(0 0 0 / .4);
+        animation: pop .2s var(--out-back) both;
+      }
+    }
+    @media (max-width: 520px) {
+      .brand-name { font-size: 12px; letter-spacing: 3px; }
+      main.layout { padding: 0 8px; }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation: none !important; transition: none !important; }
     }

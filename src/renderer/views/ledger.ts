@@ -32,7 +32,7 @@ function initLedgerView(root: HTMLElement): void {
     <div class="ledger-toolbar">
       <div class="ledger-search-field">
         <span class="icon-search">${icon('search', 22)}</span>
-        <input type="text" id="ledger-search" placeholder="Search sessions by title, project, or account…" />
+        <input type="text" id="ledger-search" placeholder="Search sessions" title="Search by title, project folder or account" />
       </div>
       <button class="btn btn-sm" id="ledger-pinned-filter" title="Show pinned sessions only">${icon('star', 18)}<span>Pinned</span></button>
       <select id="ledger-sort">
@@ -140,12 +140,22 @@ function initLedgerView(root: HTMLElement): void {
     return `<div class="week" aria-hidden="true">${bars}</div><div class="week-label">${total} in the last 14 days</div>`;
   }
 
+  // In a narrow window the opened list floats over the sessions; picking an
+  // account folds it again (without changing the remembered choice).
+  function foldIfFloating(): void {
+    if (!railCollapsed && window.innerWidth <= 640) railCollapsed = true;
+  }
+
   function loadRailCollapsed(): boolean {
+    // Your last choice wins; with none yet, start folded when the window is
+    // narrow (the default window is), so the sessions get the room.
     try {
-      return localStorage.getItem('ao-rail-collapsed') === '1';
+      const saved = localStorage.getItem('ao-rail-collapsed');
+      if (saved === '1' || saved === '0') return saved === '1';
     } catch {
-      return false;
+      // fall through to the width check
     }
+    return window.innerWidth < 760;
   }
 
   // Each account gets its own avatar: its initials, on one of Amanah's soft
@@ -239,6 +249,7 @@ function initLedgerView(root: HTMLElement): void {
     const open = () => {
       selectedAccount = acct.name;
       selectedFilePaths.clear();
+      foldIfFloating();
       renderRail();
       renderLedger();
     };
@@ -297,6 +308,7 @@ function initLedgerView(root: HTMLElement): void {
     const openAll = () => {
       selectedAccount = null;
       selectedFilePaths.clear();
+      foldIfFloating();
       renderRail();
       renderLedger();
     };

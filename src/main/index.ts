@@ -4,12 +4,14 @@ import { registerIpcHandlers } from './ipcHandlers';
 
 let mainWindow: BrowserWindow | null = null;
 
-// The size the app would like, in Windows' scaled pixels (DIPs). On a laptop
+// The size the app would like, in Windows' scaled pixels (DIPs): a narrow,
+// tall window like the Amanah app's (560 x 860), so it sits beside a terminal
+// or an editor instead of covering it. On a laptop
 // at 150% scale a 1920x1080 screen is only 1280x720 DIPs, minus the taskbar,
 // so the window is fitted to the work area of the screen it opens on
 // instead, and kept inside it when Windows' scale or resolution changes.
-const PREFERRED = { width: 1040, height: 720 };
-const MINIMUM = { width: 640, height: 460 };
+const PREFERRED = { width: 600, height: 820 };
+const MINIMUM = { width: 420, height: 480 };
 const SCREEN_MARGIN = 24;
 
 function fittedBounds(workArea: Rectangle): Rectangle {
