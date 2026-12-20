@@ -26,6 +26,11 @@
       try { accent = localStorage.getItem('ao-accent'); size = localStorage.getItem('ao-text-size'); } catch (e) {}
       if (accent === 'blue' || accent === 'violet' || accent === 'pink' || accent === 'mono') root.setAttribute('data-accent', accent);
       if (size === '115' || size === '130') root.style.zoom = String(Number(size) / 100);
+      try {
+        if (localStorage.getItem('ao-reduce-motion') === '1') root.setAttribute('data-reduce-motion', '');
+        if (localStorage.getItem('ao-show-preview') === '0') root.setAttribute('data-hide-preview', '');
+        if (localStorage.getItem('ao-show-paths') === '0') root.setAttribute('data-hide-paths', '');
+      } catch (e) {}
     } catch (e) {}
   </script>
   <style>
@@ -615,6 +620,48 @@
       main.layout { padding: 0 8px; }
     }
 
+    /* ---- Settings: list layout and motion ---- */
+    :root[data-hide-preview] .session-snippet { display: none; }
+    :root[data-hide-paths] .session-meta .cwd, :root[data-hide-paths] .session-meta .sep { display: none; }
+    :root[data-reduce-motion] *, :root[data-reduce-motion] *::before, :root[data-reduce-motion] *::after {
+      animation: none !important; transition: none !important;
+    }
+    .group-label {
+      font-size: 11px; font-weight: 500; letter-spacing: 1.2px; text-transform: uppercase;
+      color: var(--muted); padding: 8px 6px 0; flex: none;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .group-label:first-child { padding-top: 0; }
+
+    /* ---- the "new version" bar under the title row ---- */
+    .update-bar {
+      flex: none; display: flex; align-items: center; gap: 8px;
+      margin: 0 12px 8px; padding: 4px 4px 4px 14px; border-radius: 16px;
+      background: var(--tint-accent); color: var(--ink); font-size: 13px;
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent);
+      animation: pop .2s var(--out-back) both;
+    }
+    .update-bar[hidden] { display: none; }
+    .update-bar span { flex: 1; min-width: 0; }
+
+    /* ---- mini mode: a small window with pinned sessions only ---- */
+    :root[data-mini] .account-rail,
+    :root[data-mini] .ledger-toolbar,
+    :root[data-mini] .ledger-heading-row,
+    :root[data-mini] .bulk-toolbar,
+    :root[data-mini] footer.about,
+    :root[data-mini] .brand-name,
+    :root[data-mini] #open-settings { display: none !important; }
+    :root[data-mini] main.layout { padding: 0 8px; }
+    :root[data-mini] .ledger { padding-left: 0; }
+    :root[data-mini] .session-row .session-select,
+    :root[data-mini] .session-row .avatar,
+    :root[data-mini] .session-row .pin-btn,
+    :root[data-mini] .session-row .btn-danger,
+    :root[data-mini] .session-row .resume-as { display: none !important; }
+    :root[data-mini] #toggle-mini { color: var(--accent); }
+    @media (max-width: 480px) { .brand-name { display: none; } }
+
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation: none !important; transition: none !important; }
     }
@@ -624,6 +671,7 @@
   <div class="brand-bar">
     <span class="brand-name">TINY AGENT</span>
     <div class="bar-right">
+      <button class="round-btn tap" id="toggle-mini" title="Mini mode: pinned sessions only" aria-label="Mini mode: pinned sessions only" aria-pressed="false"></button>
       <button class="round-btn tap" id="open-settings" title="Settings" aria-label="Settings"></button>
       <span class="win-divider" aria-hidden="true"></span>
       <div class="win-controls">
@@ -633,6 +681,7 @@
       </div>
     </div>
   </div>
+  <div class="update-bar" id="update-bar" role="status" hidden></div>
   <main class="layout">
     <aside class="account-rail" id="account-rail"></aside>
     <section class="ledger" id="ledger"></section>

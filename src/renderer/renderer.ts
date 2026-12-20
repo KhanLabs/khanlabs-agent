@@ -13,6 +13,13 @@ function initAppearance(): void {
     if (currentThemeChoice() === 'system') applyTheme(resolveTheme('system'));
   });
 
+  applyListPrefs();
+  const miniButton = document.getElementById('toggle-mini');
+  if (miniButton) {
+    miniButton.innerHTML = icon('mini', 19);
+    miniButton.addEventListener('click', () => void setMiniMode(!isMini()));
+  }
+
   const settingsButton = document.getElementById('open-settings');
   if (settingsButton) {
     settingsButton.innerHTML = icon('settings', 20);
@@ -52,6 +59,7 @@ function initWindowControls(): void {
 
 (function main() {
   initAppearance();
+  void checkUpdatesAtStart();
   initWindowControls();
   const heart = document.getElementById('about-heart');
   if (heart) heart.innerHTML = icon('heart', 14);

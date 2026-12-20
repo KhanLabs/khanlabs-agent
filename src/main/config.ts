@@ -21,6 +21,8 @@ export interface AppSettings {
   alwaysOnTop: boolean;
   /** An Electron accelerator that brings the window to the front; '' is off. */
   hotkey: string;
+  /** Ask GitHub for a newer release when the app opens. */
+  checkUpdates: boolean;
 }
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
@@ -31,6 +33,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   windowMaximized: false,
   alwaysOnTop: false,
   hotkey: 'Control+Alt+Space',
+  checkUpdates: true,
 };
 
 function readAppSettings(raw: unknown): AppSettings {
@@ -49,6 +52,7 @@ function readAppSettings(raw: unknown): AppSettings {
     windowMaximized: bool('windowMaximized'),
     alwaysOnTop: bool('alwaysOnTop'),
     hotkey: typeof s.hotkey === 'string' ? s.hotkey : DEFAULT_APP_SETTINGS.hotkey,
+    checkUpdates: bool('checkUpdates'),
   };
 }
 

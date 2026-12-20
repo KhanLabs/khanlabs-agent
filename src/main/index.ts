@@ -13,6 +13,7 @@ import {
   trackWindowPlace,
   type WindowHooks,
 } from './appSettings';
+import { registerBackupIpc, registerUpdateIpc } from './backupAndUpdates';
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -181,6 +182,8 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     registerIpcHandlers(() => mainWindow);
     registerAppSettingsIpc(windowHooks);
+    registerBackupIpc(windowHooks);
+    registerUpdateIpc();
     createWindow();
     applyAppSettingsAtStart(windowHooks);
 

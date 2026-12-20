@@ -21,6 +21,8 @@ interface WindowState {
 }
 
 interface WindowControlsBridge {
+  /** Shrinks the window to mini mode (pinned sessions only) or puts it back; returns whether it's mini now. */
+  setMini: (on: boolean) => Promise<boolean>;
   minimize: () => Promise<void>;
   toggleMaximize: () => Promise<void>;
   close: () => Promise<void>;
@@ -35,13 +37,24 @@ interface AppSettingsView {
   rememberWindow: boolean;
   alwaysOnTop: boolean;
   hotkey: string;
+  checkUpdates: boolean;
   windowsTerminalInstalled: boolean;
   /** The chosen hotkey couldn't be registered: another app already uses it. */
   hotkeyTaken: boolean;
 }
 
+type UpdateCheck =
+  | { status: 'newer'; version: string; url: string }
+  | { status: 'current'; version: string }
+  | { status: 'none' }
+  | { status: 'error'; message: string };
+
 interface TinyAgentBridge {
   windowControls: WindowControlsBridge;
+  saveBackup: (appearance: Record<string, string>) => Promise<{ ok: boolean; cancelled?: boolean; message: string }>;
+  restoreBackup: () => Promise<{ ok: boolean; cancelled?: boolean; message: string; appearance?: Record<string, string>; missingAccounts?: string[] }>;
+  checkForUpdate: () => Promise<UpdateCheck>;
+  openReleasePage: (url: string) => Promise<void>;
   getAppSettings: () => Promise<AppSettingsView>;
   setAppSettings: (change: Partial<Omit<AppSettingsView, 'windowsTerminalInstalled' | 'hotkeyTaken'>>) => Promise<AppSettingsView>;
   getConfig: () => Promise<{ workingDirectoryByAccount: Record<string, string>; dangerouslySkipPermissions: Record<string, boolean>; pinnedSessions: Record<string, boolean> }>;

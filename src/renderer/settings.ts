@@ -65,6 +65,94 @@ function applyAccent(accent: AccentChoice): void {
   else document.documentElement.setAttribute('data-accent', accent);
 }
 
+type GroupByChoice = 'none' | 'folder' | 'day';
+
+function currentGroupBy(): GroupByChoice {
+  const saved = readSetting('ao-group-by');
+  return saved === 'folder' || saved === 'day' ? saved : 'none';
+}
+
+/** List and motion choices live as attributes on <html>, so CSS can act on them. */
+function applyListPrefs(): void {
+  const root = document.documentElement;
+  root.toggleAttribute('data-reduce-motion', readSetting('ao-reduce-motion') === '1');
+  root.toggleAttribute('data-hide-preview', readSetting('ao-show-preview') === '0');
+  root.toggleAttribute('data-hide-paths', readSetting('ao-show-paths') === '0');
+}
+
+/** Tells the session list to draw itself again (grouping, mini mode). */
+function layoutChanged(): void {
+  window.dispatchEvent(new Event('ta-layout-changed'));
+}
+
+// ---------- mini mode ----------
+
+function isMini(): boolean {
+  return document.documentElement.hasAttribute('data-mini');
+}
+
+async function setMiniMode(on: boolean): Promise<void> {
+  let mini = on;
+  try {
+    mini = await window.tinyAgent.windowControls.setMini(on);
+  } catch {
+    // keep the layout in step with what was asked even if the window didn't resize
+  }
+  document.documentElement.toggleAttribute('data-mini', mini);
+  const button = document.getElementById('toggle-mini');
+  if (button) {
+    button.title = mini ? 'Back to the full window' : 'Mini mode: pinned sessions only';
+    button.setAttribute('aria-label', button.title);
+    button.setAttribute('aria-pressed', String(mini));
+  }
+  layoutChanged();
+}
+
+// ---------- updates ----------
+
+/** The bar under the title row that says a new version is out. */
+function showUpdateBar(version: string, url: string): void {
+  const bar = document.getElementById('update-bar');
+  if (!bar) return;
+  bar.textContent = '';
+  const text = document.createElement('span');
+  text.textContent = `Tiny Agent ${version} is out.`;
+  const open = document.createElement('button');
+  open.className = 'btn btn-sm btn-primary';
+  open.textContent = 'Get it';
+  open.addEventListener('click', () => void window.tinyAgent.openReleasePage(url));
+  const close = document.createElement('button');
+  close.className = 'round-btn tap';
+  close.title = 'Dismiss';
+  close.setAttribute('aria-label', 'Dismiss');
+  close.innerHTML = icon('x', 18);
+  close.addEventListener('click', () => { bar.hidden = true; });
+  bar.appendChild(text);
+  bar.appendChild(open);
+  bar.appendChild(close);
+  bar.hidden = false;
+}
+
+async function checkUpdatesAtStart(): Promise<void> {
+  try {
+    const settings = await window.tinyAgent.getAppSettings();
+    if (!settings.checkUpdates) return;
+    const result = await window.tinyAgent.checkForUpdate();
+    if (result.status === 'newer') showUpdateBar(result.version, result.url);
+  } catch {
+    // no network, or GitHub didn't answer: try again next time
+  }
+}
+
+function updateStatusText(result: UpdateCheck): string {
+  switch (result.status) {
+    case 'newer': return `Version ${result.version} is out.`;
+    case 'current': return 'You have the newest version.';
+    case 'none': return 'No releases are published yet.';
+    default: return result.message;
+  }
+}
+
 function applyTextSize(size: TextSizeChoice): void {
   document.documentElement.style.zoom = size === '100' ? '' : String(Number(size) / 100);
 }
@@ -228,6 +316,84 @@ function settingsGroup(title: string, rows: HTMLElement[]): HTMLElement {
   return group;
 }
 
+/** Save a backup / Restore from a backup. API keys and logins never go in. */
+function backupGroup(): HTMLElement {
+  const row = document.createElement('div');
+  row.className = 'setting-row';
+  const note = document.createElement('div');
+  note.className = 'setting-note';
+  note.textContent = 'One file with your accounts list, working folders, pins and settings. API keys and logins are never included, so on another PC you sign in to each account again.';
+  const buttons = document.createElement('div');
+  buttons.className = 'chips';
+  const save = document.createElement('button');
+  save.className = 'btn btn-sm btn-ghost';
+  save.textContent = 'Save a backup…';
+  const restore = document.createElement('button');
+  restore.className = 'btn btn-sm btn-ghost';
+  restore.textContent = 'Restore…';
+  const status = document.createElement('div');
+  status.className = 'setting-note';
+
+  const appearance = (): Record<string, string> => {
+    const out: Record<string, string> = {};
+    for (const key of ['ao-theme', 'ao-accent', 'ao-text-size', 'ao-reduce-motion', 'ao-show-preview', 'ao-show-paths', 'ao-group-by', 'ao-sort-order', 'ao-rail-collapsed']) {
+      const value = readSetting(key);
+      if (value !== null) out[key] = value;
+    }
+    return out;
+  };
+
+  save.addEventListener('click', () => {
+    void (async () => {
+      try {
+        const result = await window.tinyAgent.saveBackup(appearance());
+        if (!result.cancelled) {
+          status.className = `setting-note${result.ok ? '' : ' bad'}`;
+          status.textContent = result.message;
+        }
+      } catch {
+        status.className = 'setting-note bad';
+        status.textContent = 'Couldn\'t save the backup.';
+      }
+    })();
+  });
+
+  restore.addEventListener('click', () => {
+    void (async () => {
+      const proceed = await showModal({
+        title: 'Restore from a backup?',
+        body: 'Your settings, pins and working folders are replaced by the ones in the backup. Accounts on this PC stay as they are.',
+        confirmLabel: 'Choose a backup',
+      });
+      if (!proceed) return;
+      try {
+        const result = await window.tinyAgent.restoreBackup();
+        if (result.cancelled) return;
+        status.className = `setting-note${result.ok ? '' : ' bad'}`;
+        status.textContent = result.message;
+        if (result.ok && result.appearance) {
+          for (const [key, value] of Object.entries(result.appearance)) writeSetting(key, value);
+          applyTheme(resolveTheme(currentThemeChoice()));
+          applyAccent(currentAccent());
+          applyTextSize(currentTextSize());
+          applyListPrefs();
+          window.dispatchEvent(new Event('ta-data-changed'));
+        }
+      } catch {
+        status.className = 'setting-note bad';
+        status.textContent = 'Couldn\'t restore that backup.';
+      }
+    })();
+  });
+
+  buttons.appendChild(save);
+  buttons.appendChild(restore);
+  row.appendChild(note);
+  row.appendChild(buttons);
+  row.appendChild(status);
+  return settingsGroup('Back up and restore', [row]);
+}
+
 function openSettingsPanel(): void {
   showPanel({
     title: 'Settings',
@@ -259,8 +425,33 @@ function openSettingsPanel(): void {
           writeSetting('ao-text-size', size === '100' ? null : size);
           applyTextSize(size);
         }),
+        switchRow('Reduce motion', 'No animations, whatever Windows is set to.', readSetting('ao-reduce-motion') === '1', (on) => {
+          writeSetting('ao-reduce-motion', on ? '1' : null);
+          applyListPrefs();
+        }),
+      ]));
+
+      body.appendChild(settingsGroup('Session list', [
+        switchRow('Show the preview line', 'The first words of each conversation, under its title.', readSetting('ao-show-preview') !== '0', (on) => {
+          writeSetting('ao-show-preview', on ? null : '0');
+          applyListPrefs();
+        }),
+        switchRow('Show the folder', 'The project folder each session ran in.', readSetting('ao-show-paths') !== '0', (on) => {
+          writeSetting('ao-show-paths', on ? null : '0');
+          applyListPrefs();
+        }),
+        choiceRow<GroupByChoice>('Group sessions', [
+          { key: 'none', label: 'No groups' },
+          { key: 'folder', label: 'By folder' },
+          { key: 'day', label: 'By day' },
+        ], currentGroupBy(), (group) => {
+          writeSetting('ao-group-by', group === 'none' ? null : group);
+          layoutChanged();
+        }),
       ]));
       body.appendChild(appSlot);
+
+      body.appendChild(backupGroup());
 
       const about = document.createElement('div');
       about.className = 'setting-row';
@@ -275,7 +466,42 @@ function openSettingsPanel(): void {
       }).catch(() => {});
       about.appendChild(aboutTitle);
       about.appendChild(aboutText);
-      body.appendChild(settingsGroup('About', [about]));
+
+      // Updates: a switch from the main-process settings, and Check now.
+      const updates = document.createElement('div');
+      updates.className = 'setting-row';
+      const updateLine = document.createElement('div');
+      updateLine.className = 'setting-note';
+      const checkNow = document.createElement('button');
+      checkNow.className = 'btn btn-sm btn-ghost';
+      checkNow.textContent = 'Check for updates now';
+      checkNow.style.alignSelf = 'flex-start';
+      checkNow.addEventListener('click', () => {
+        void (async () => {
+          checkNow.disabled = true;
+          updateLine.className = 'setting-note';
+          updateLine.textContent = 'Checking GitHub…';
+          try {
+            const result = await window.tinyAgent.checkForUpdate();
+            updateLine.textContent = updateStatusText(result);
+            if (result.status === 'newer') showUpdateBar(result.version, result.url);
+          } catch {
+            updateLine.textContent = 'Couldn\'t check just now.';
+          } finally {
+            checkNow.disabled = false;
+          }
+        })();
+      });
+      updates.appendChild(checkNow);
+      updates.appendChild(updateLine);
+      const aboutRows = [about, updates];
+      const aboutGroup = settingsGroup('About', aboutRows);
+      body.appendChild(aboutGroup);
+      void window.tinyAgent.getAppSettings().then((st) => {
+        const row = switchRow('Check for updates when it opens', 'Asks GitHub for a newer release. Nothing about you is sent.', st.checkUpdates,
+          (on) => void window.tinyAgent.setAppSettings({ checkUpdates: on }));
+        aboutGroup.querySelector('.settings-card')?.insertBefore(row, updates);
+      }).catch(() => {});
     },
   });
 }

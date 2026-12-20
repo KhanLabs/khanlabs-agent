@@ -129,7 +129,7 @@ let saveTimer: NodeJS.Timeout | null = null;
 /** Remembers where the window is, a moment after it stops moving or resizing. */
 export function trackWindowPlace(win: BrowserWindow): void {
   const save = () => {
-    if (win.isDestroyed() || win.isMinimized() || win.isFullScreen()) return;
+    if (win.isDestroyed() || win.isMinimized() || win.isFullScreen() || miniActive) return;
     const settings = currentAppSettings();
     if (!settings.rememberWindow) return;
     const maximized = win.isMaximized();
@@ -191,6 +191,51 @@ export function applyAppSettingsAtStart(hooks: WindowHooks): void {
   app.on('will-quit', () => globalShortcut.unregisterAll());
 }
 
+/** Applies whatever changed between `before` and what's saved now (used after a restore). */
+export function reapplyAppSettings(hooks: WindowHooks, before: AppSettings): void {
+  const now = currentAppSettings();
+  if (now.startWithWindows !== before.startWithWindows) applyStartWithWindows(now.startWithWindows);
+  updateTray(hooks.getWindow, hooks.showWindow);
+  hooks.getWindow()?.setAlwaysOnTop(now.alwaysOnTop);
+  if (now.hotkey !== registeredHotkey) applyHotkey(now.hotkey, hooks.toggleWindow);
+}
+
+// ---------- mini mode ----------
+
+// A small window that shows only pinned sessions. The normal place and size
+// are kept aside and put back when mini mode ends; nothing is saved while mini.
+let miniActive = false;
+let beforeMini: { bounds: Rectangle; maximized: boolean; minSize: number[] } | null = null;
+const MINI = { width: 340, height: 460, minWidth: 280, minHeight: 240 };
+
+function setMini(win: BrowserWindow, on: boolean): boolean {
+  if (on === miniActive) return miniActive;
+  if (on) {
+    const maximized = win.isMaximized();
+    const bounds = maximized ? win.getNormalBounds() : win.getBounds();
+    beforeMini = { bounds, maximized, minSize: win.getMinimumSize() };
+    if (maximized) win.unmaximize();
+    win.setMinimumSize(MINI.minWidth, MINI.minHeight);
+    const area = screen.getDisplayMatching(bounds).workArea;
+    const width = Math.min(MINI.width, area.width);
+    const height = Math.min(MINI.height, area.height);
+    // keep the top-right corner where it was, inside the screen
+    const x = Math.min(Math.max(bounds.x + bounds.width - width, area.x), area.x + area.width - width);
+    const y = Math.min(Math.max(bounds.y, area.y), area.y + area.height - height);
+    win.setBounds({ x, y, width, height });
+    miniActive = true;
+  } else {
+    miniActive = false;
+    if (beforeMini) {
+      win.setMinimumSize(beforeMini.minSize[0] ?? 0, beforeMini.minSize[1] ?? 0);
+      win.setBounds(beforeMini.bounds);
+      if (beforeMini.maximized) win.maximize();
+    }
+    beforeMini = null;
+  }
+  return miniActive;
+}
+
 function settingsForRenderer(hotkeyTaken = false) {
   const settings = currentAppSettings();
   return {
@@ -200,12 +245,18 @@ function settingsForRenderer(hotkeyTaken = false) {
     rememberWindow: settings.rememberWindow,
     alwaysOnTop: settings.alwaysOnTop,
     hotkey: settings.hotkey,
+    checkUpdates: settings.checkUpdates,
     windowsTerminalInstalled: windowsTerminalPath() !== null,
     hotkeyTaken,
   };
 }
 
 export function registerAppSettingsIpc(hooks: WindowHooks): void {
+  ipcMain.handle('window:setMini', (event, on: unknown) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    return win ? setMini(win, on === true) : false;
+  });
+
   ipcMain.handle('appSettings:get', () => settingsForRenderer(hotkeyIsTaken()));
 
   ipcMain.handle('appSettings:set', (_event, change: Record<string, unknown>) => {
@@ -215,6 +266,7 @@ export function registerAppSettingsIpc(hooks: WindowHooks): void {
     if (typeof change.closeToTray === 'boolean') next.closeToTray = change.closeToTray;
     if (typeof change.rememberWindow === 'boolean') next.rememberWindow = change.rememberWindow;
     if (typeof change.alwaysOnTop === 'boolean') next.alwaysOnTop = change.alwaysOnTop;
+    if (typeof change.checkUpdates === 'boolean') next.checkUpdates = change.checkUpdates;
     if (typeof change.terminal === 'string' && (TERMINALS as string[]).includes(change.terminal)) {
       next.terminal = change.terminal as TerminalChoice;
     }

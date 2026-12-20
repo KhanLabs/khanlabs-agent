@@ -12,7 +12,13 @@ contextBridge.exposeInMainWorld('tinyAgent', {
   getAppSettings: () => ipcRenderer.invoke('appSettings:get'),
   setAppSettings: (change: Record<string, unknown>) => ipcRenderer.invoke('appSettings:set', change),
 
+  saveBackup: (appearance: Record<string, string>) => ipcRenderer.invoke('backup:save', appearance),
+  restoreBackup: () => ipcRenderer.invoke('backup:restore'),
+  checkForUpdate: () => ipcRenderer.invoke('updates:check'),
+  openReleasePage: (url: string) => ipcRenderer.invoke('updates:openPage', url),
+
   windowControls: {
+    setMini: (on: boolean) => ipcRenderer.invoke('window:setMini', on),
     minimize: () => ipcRenderer.invoke('window:minimize'),
     toggleMaximize: () => ipcRenderer.invoke('window:toggleMaximize'),
     close: () => ipcRenderer.invoke('window:close'),

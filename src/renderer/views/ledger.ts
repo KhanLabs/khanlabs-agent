@@ -652,11 +652,61 @@ function initLedgerView(root: HTMLElement): void {
     }
   }
 
+  // Group labels for "By day": Today, Yesterday, a weekday this week, else the date.
+  function dayLabel(mtimeMs: number): string {
+    const d = new Date(mtimeMs);
+    const today = new Date();
+    const startOf = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+    const days = Math.round((startOf(today) - startOf(d)) / 86400000);
+    if (days <= 0) return 'Today';
+    if (days === 1) return 'Yesterday';
+    if (days < 7) return d.toLocaleDateString(undefined, { weekday: 'long' });
+    return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric' });
+  }
+
+  function folderName(cwd: string): string {
+    const parts = cwd.split(/[\\/]/).filter(Boolean);
+    return parts[parts.length - 1] ?? cwd;
+  }
+
+  /** Splits the (already sorted) list into labelled groups, newest group first. */
+  function groupSessions(list: SessionSummary[], by: 'folder' | 'day'): { label: string; title: string; items: SessionSummary[] }[] {
+    const groups = new Map<string, { label: string; title: string; items: SessionSummary[]; newest: number }>();
+    for (const session of list) {
+      const key = by === 'folder' ? session.cwd.toLowerCase() : dayLabel(session.mtimeMs);
+      let group = groups.get(key);
+      if (!group) {
+        group = {
+          label: by === 'folder' ? folderName(session.cwd) : key,
+          title: by === 'folder' ? session.cwd : key,
+          items: [],
+          newest: 0,
+        };
+        groups.set(key, group);
+      }
+      group.items.push(session);
+      group.newest = Math.max(group.newest, session.mtimeMs);
+    }
+    return [...groups.values()].sort((a, b) => b.newest - a.newest);
+  }
+
+  function groupLabel(text: string, title: string): HTMLElement {
+    const label = document.createElement('div');
+    label.className = 'group-label';
+    label.textContent = text;
+    label.title = title;
+    return label;
+  }
+
   function renderLedger(): void {
+    // Mini mode shows only pinned sessions, from every account.
+    const mini = isMini();
     const filtered = sessions
-      .filter((session) => (selectedAccount === null || session.accountName === selectedAccount)
-        && matchesSearch(session)
-        && (!showPinnedOnly || pinnedSessions[session.sessionId]));
+      .filter((session) => mini
+        ? Boolean(pinnedSessions[session.sessionId])
+        : (selectedAccount === null || session.accountName === selectedAccount)
+          && matchesSearch(session)
+          && (!showPinnedOnly || pinnedSessions[session.sessionId]));
     // Pinned sessions always float to the top, as their own sorted group,
     // followed by the rest sorted the same way — not one flat sort, so
     // pinning is never overridden by whatever sort order is active.
@@ -676,7 +726,10 @@ function initLedgerView(root: HTMLElement): void {
       emptyTitle.className = 'empty-state-title';
       const emptyHint = document.createElement('div');
       emptyHint.className = 'hint';
-      if (sessions.length === 0) {
+      if (mini) {
+        emptyTitle.textContent = 'Nothing pinned yet';
+        emptyHint.textContent = 'Pin sessions with the star in the full window, and they show up here.';
+      } else if (sessions.length === 0) {
         emptyTitle.textContent = 'No sessions yet';
         emptyHint.textContent = 'Start one from an account on the left, and it will show up here.';
       } else {
@@ -692,11 +745,27 @@ function initLedgerView(root: HTMLElement): void {
     const animate = !hasAnimatedIn;
     hasAnimatedIn = true;
     listEl.classList.toggle('animate-in', animate);
-    sorted.forEach((session, index) => {
+    let index = 0;
+    const addRow = (session: SessionSummary) => {
       const row = buildSessionRow(session);
       if (animate) row.style.setProperty('--i', String(Math.min(index, 12)));
+      index += 1;
       listEl.appendChild(row);
-    });
+    };
+    const groupBy = mini ? 'none' : currentGroupBy();
+    if (groupBy === 'none') {
+      sorted.forEach(addRow);
+    } else {
+      // Pinned stay together on top; the rest are grouped.
+      if (pinned.length > 0) {
+        listEl.appendChild(groupLabel('Pinned', 'Pinned sessions'));
+        pinned.forEach(addRow);
+      }
+      for (const group of groupSessions(unpinned, groupBy)) {
+        listEl.appendChild(groupLabel(group.label, group.title));
+        group.items.forEach(addRow);
+      }
+    }
     if (animate) window.setTimeout(() => listEl.classList.remove('animate-in'), 900);
   }
 
@@ -1088,6 +1157,14 @@ function initLedgerView(root: HTMLElement): void {
       renderLoadError(err);
     }
   }
+
+  // Settings changed how the list looks (grouping, mini mode): draw it again.
+  window.addEventListener('ta-layout-changed', () => renderLedger());
+  // A restored backup changed pins, folders and layout: load everything again.
+  window.addEventListener('ta-data-changed', () => {
+    railCollapsed = loadRailCollapsed();
+    void loadInitialData();
+  });
 
   void loadInitialData();
 }
