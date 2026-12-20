@@ -8,6 +8,18 @@ import { contextBridge, ipcRenderer } from 'electron';
 contextBridge.exposeInMainWorld('tinyAgent', {
   getConfig: () => ipcRenderer.invoke('config:get'),
   getAppVersion: () => ipcRenderer.invoke('app:getVersion'),
+
+  windowControls: {
+    minimize: () => ipcRenderer.invoke('window:minimize'),
+    toggleMaximize: () => ipcRenderer.invoke('window:toggleMaximize'),
+    close: () => ipcRenderer.invoke('window:close'),
+    getState: () => ipcRenderer.invoke('window:getState'),
+    onStateChange: (callback: (state: { maximized: boolean; fullScreen: boolean }) => void) => {
+      const listener = (_event: unknown, state: { maximized: boolean; fullScreen: boolean }) => callback(state);
+      ipcRenderer.on('window:state', listener);
+      return () => ipcRenderer.removeListener('window:state', listener);
+    },
+  },
   setAccountWorkingDirectory: (name: string, path: string) => ipcRenderer.invoke('config:setAccountWorkingDirectory', name, path),
   pickWorkingDirectory: () => ipcRenderer.invoke('config:pickWorkingDirectory'),
   setDangerousSkipPermissions: (name: string, enabled: boolean) => ipcRenderer.invoke('config:setDangerousSkipPermissions', name, enabled),

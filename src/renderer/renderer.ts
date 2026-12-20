@@ -30,8 +30,39 @@ function initTheme(): void {
   });
 }
 
+// The window has no Windows title bar; these are the app's own buttons.
+// The top bar itself is the drag handle (-webkit-app-region in index.html),
+// so double-clicking it and dragging it to a screen edge still work.
+function initWindowControls(): void {
+  const controls = window.tinyAgent.windowControls;
+  const minBtn = document.getElementById('win-min');
+  const maxBtn = document.getElementById('win-max');
+  const closeBtn = document.getElementById('win-close');
+  if (!controls || !minBtn || !maxBtn || !closeBtn) return;
+
+  minBtn.innerHTML = icon('win-min', 15);
+  closeBtn.innerHTML = icon('win-close', 15);
+
+  const showState = (state: WindowState) => {
+    const restore = state.maximized || state.fullScreen;
+    maxBtn.innerHTML = icon(restore ? 'win-restore' : 'win-max', 15);
+    const label = state.fullScreen ? 'Exit full screen' : state.maximized ? 'Restore down' : 'Maximize';
+    maxBtn.title = label;
+    maxBtn.setAttribute('aria-label', label);
+    document.documentElement.classList.toggle('is-maximized', restore);
+  };
+  showState({ maximized: false, fullScreen: false });
+  void controls.getState().then(showState).catch(() => {});
+  controls.onStateChange(showState);
+
+  minBtn.addEventListener('click', () => void controls.minimize());
+  maxBtn.addEventListener('click', () => void controls.toggleMaximize());
+  closeBtn.addEventListener('click', () => void controls.close());
+}
+
 (function main() {
   initTheme();
+  initWindowControls();
   initLedgerView(document.querySelector('main.layout')!);
 
   void (async () => {

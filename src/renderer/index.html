@@ -105,12 +105,31 @@
     h1, h2, h3, h4 { font-family: var(--serif); font-weight: 400; letter-spacing: -.012em; margin: 0; }
 
     /* ---- top bar ---- */
+    /* The top bar is also the window's title bar: drag it to move the
+       window, double-click it to maximize. Anything clickable inside opts
+       out of dragging. */
     .brand-bar {
-      flex: none; height: 60px; padding: 0 22px;
+      flex: none; height: 56px; padding: 0 12px 0 20px;
       display: flex; align-items: center; gap: 12px;
       background: var(--bg);
       border-bottom: 1px solid var(--line);
+      -webkit-app-region: drag;
+      user-select: none;
     }
+    .brand-bar button, .brand-bar a, .brand-bar input { -webkit-app-region: no-drag; }
+    .win-divider { width: 1px; height: 20px; background: var(--line); flex: none; margin: 0 2px; }
+    .win-controls { display: flex; align-items: center; gap: 4px; -webkit-app-region: no-drag; }
+    .win-btn {
+      width: 34px; height: 30px; padding: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      border: 0; border-radius: var(--r-sm);
+      background: transparent; color: var(--text-2); cursor: pointer;
+      transition: background-color var(--quick) ease, color var(--quick) ease, transform var(--quick) var(--spring);
+    }
+    .win-btn:hover { background: var(--soft); color: var(--text); }
+    .win-btn:active { transform: scale(.92); }
+    .win-btn-close:hover { background: var(--brick); color: #fff; }
+    .win-btn svg { stroke-width: 1.8; }
     .brand-icon { width: 28px; height: 28px; border-radius: 8px; flex: none; display: block; }
     .brand-name { font-family: var(--serif); font-size: 22px; letter-spacing: -.01em; line-height: 1; }
     .brand-by {
@@ -422,6 +441,12 @@
     <span class="brand-name">Tiny Agent</span>
     <span class="brand-by">by KhanLabs</span>
     <button class="btn btn-ghost btn-sm btn-icon" id="theme-toggle"></button>
+    <span class="win-divider" aria-hidden="true"></span>
+    <div class="win-controls">
+      <button class="win-btn" id="win-min" title="Minimize" aria-label="Minimize"></button>
+      <button class="win-btn" id="win-max" title="Maximize" aria-label="Maximize"></button>
+      <button class="win-btn win-btn-close" id="win-close" title="Close" aria-label="Close"></button>
+    </div>
   </div>
   <main class="layout">
     <aside class="account-rail" id="account-rail"></aside>

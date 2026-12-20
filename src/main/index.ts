@@ -1,4 +1,4 @@
-import { app, BrowserWindow, shell } from 'electron';
+import { app, BrowserWindow, nativeTheme, shell } from 'electron';
 import { join } from 'node:path';
 import { registerIpcHandlers } from './ipcHandlers';
 
@@ -11,8 +11,14 @@ function createWindow(): void {
     minWidth: 760,
     minHeight: 560,
     autoHideMenuBar: true,
-    backgroundColor: '#1b1714',
-    title: 'KhanLabs Tiny Agent — KhanLabs.dev',
+    // No Windows title bar: the app draws its own top bar with its own
+    // minimize / maximize / close buttons (see index.html .win-controls).
+    // The window stays resizable from its edges and snaps like any other.
+    frame: false,
+    // Match the first paint to the theme the renderer will pick, so the
+    // window never flashes the wrong colour while it loads.
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0E1011' : '#F7F6F2',
+    title: 'Tiny Agent · KhanLabs',
     icon: join(__dirname, '..', 'renderer', 'icon.png'),
     webPreferences: {
       preload: join(__dirname, '..', 'preload', 'index.js'),
@@ -31,6 +37,21 @@ function createWindow(): void {
     }
     return { action: 'deny' };
   });
+
+  // Keep the renderer's maximize/restore button in step with the window,
+  // whichever way it changed (our button, a double-click on the top bar,
+  // Windows snap, Win+Up, F11).
+  const sendWindowState = () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.webContents.send('window:state', {
+      maximized: mainWindow.isMaximized(),
+      fullScreen: mainWindow.isFullScreen(),
+    });
+  };
+  mainWindow.on('maximize', sendWindowState);
+  mainWindow.on('unmaximize', sendWindowState);
+  mainWindow.on('enter-full-screen', sendWindowState);
+  mainWindow.on('leave-full-screen', sendWindowState);
 
   mainWindow.loadFile(join(__dirname, '..', 'renderer', 'index.html'));
 }

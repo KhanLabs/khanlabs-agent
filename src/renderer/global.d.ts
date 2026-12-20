@@ -15,7 +15,21 @@ interface SessionSummary {
   filePath: string;
 }
 
+interface WindowState {
+  maximized: boolean;
+  fullScreen: boolean;
+}
+
+interface WindowControlsBridge {
+  minimize: () => Promise<void>;
+  toggleMaximize: () => Promise<void>;
+  close: () => Promise<void>;
+  getState: () => Promise<WindowState>;
+  onStateChange: (callback: (state: WindowState) => void) => () => void;
+}
+
 interface TinyAgentBridge {
+  windowControls: WindowControlsBridge;
   getConfig: () => Promise<{ workingDirectoryByAccount: Record<string, string>; dangerouslySkipPermissions: Record<string, boolean>; pinnedSessions: Record<string, boolean> }>;
   getAppVersion: () => Promise<string>;
   setAccountWorkingDirectory: (name: string, path: string) => Promise<void>;

@@ -14,6 +14,26 @@ export function registerIpcHandlers(getWindow: () => BrowserWindow | null): void
   });
   ipcMain.handle('app:getVersion', () => app.getVersion());
 
+  // The app's own title-bar buttons (the window is frameless). Each acts only
+  // on the window that sent it.
+  ipcMain.handle('window:minimize', (event) => {
+    BrowserWindow.fromWebContents(event.sender)?.minimize();
+  });
+  ipcMain.handle('window:toggleMaximize', (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (!win) return;
+    if (win.isFullScreen()) win.setFullScreen(false);
+    else if (win.isMaximized()) win.unmaximize();
+    else win.maximize();
+  });
+  ipcMain.handle('window:close', (event) => {
+    BrowserWindow.fromWebContents(event.sender)?.close();
+  });
+  ipcMain.handle('window:getState', (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    return { maximized: win?.isMaximized() ?? false, fullScreen: win?.isFullScreen() ?? false };
+  });
+
   ipcMain.handle('config:setAccountWorkingDirectory', (_event, name: string, path: string) => {
     const { workingDirectoryByAccount } = loadConfig();
     saveConfig({ workingDirectoryByAccount: { ...workingDirectoryByAccount, [name]: path } });
