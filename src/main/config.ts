@@ -4,6 +4,54 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 
 export { runStoreRoot } from './storeRoot';
 
+export type TerminalChoice = 'cmd' | 'wt' | 'powershell';
+
+/** App-wide settings from the Settings panel (applied in appSettings.ts). */
+export interface AppSettings {
+  /** Start hidden in the tray when you sign in to Windows. */
+  startWithWindows: boolean;
+  /** The close button hides the window in the tray instead of quitting. */
+  closeToTray: boolean;
+  /** Where new and resumed sessions open: Command Prompt, Windows Terminal or PowerShell. */
+  terminal: TerminalChoice;
+  /** Reopen where the window was last time. */
+  rememberWindow: boolean;
+  windowBounds?: { x: number; y: number; width: number; height: number };
+  windowMaximized: boolean;
+  alwaysOnTop: boolean;
+  /** An Electron accelerator that brings the window to the front; '' is off. */
+  hotkey: string;
+}
+
+export const DEFAULT_APP_SETTINGS: AppSettings = {
+  startWithWindows: false,
+  closeToTray: false,
+  terminal: 'cmd',
+  rememberWindow: true,
+  windowMaximized: false,
+  alwaysOnTop: false,
+  hotkey: 'Control+Alt+Space',
+};
+
+function readAppSettings(raw: unknown): AppSettings {
+  const s = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
+  const bool = (key: keyof AppSettings) => (typeof s[key] === 'boolean' ? s[key] as boolean : DEFAULT_APP_SETTINGS[key] as boolean);
+  const b = s.windowBounds as Record<string, unknown> | undefined;
+  const bounds = b && ['x', 'y', 'width', 'height'].every((k) => typeof b[k] === 'number' && Number.isFinite(b[k]))
+    ? { x: b.x as number, y: b.y as number, width: b.width as number, height: b.height as number }
+    : undefined;
+  return {
+    startWithWindows: bool('startWithWindows'),
+    closeToTray: bool('closeToTray'),
+    terminal: s.terminal === 'wt' || s.terminal === 'powershell' || s.terminal === 'cmd' ? s.terminal : DEFAULT_APP_SETTINGS.terminal,
+    rememberWindow: bool('rememberWindow'),
+    windowBounds: bounds,
+    windowMaximized: bool('windowMaximized'),
+    alwaysOnTop: bool('alwaysOnTop'),
+    hotkey: typeof s.hotkey === 'string' ? s.hotkey : DEFAULT_APP_SETTINGS.hotkey,
+  };
+}
+
 interface InstallerConfig {
   /** Per-account name -> the folder "Start new session" launches a terminal in for that account. */
   workingDirectoryByAccount: Record<string, string>;
@@ -15,6 +63,7 @@ interface InstallerConfig {
    * moves the file and changes its owning account, but preserves sessionId.
    */
   pinnedSessions: Record<string, boolean>;
+  appSettings: AppSettings;
 }
 
 interface LoadedConfig extends InstallerConfig {
@@ -32,7 +81,7 @@ function configPath(): string {
   return join(dir, 'config.json');
 }
 
-const DEFAULT_CONFIG: LoadedConfig = { workingDirectoryByAccount: {}, dangerouslySkipPermissions: {}, pinnedSessions: {} };
+const DEFAULT_CONFIG: LoadedConfig = { workingDirectoryByAccount: {}, dangerouslySkipPermissions: {}, pinnedSessions: {}, appSettings: DEFAULT_APP_SETTINGS };
 
 export function loadConfig(): LoadedConfig {
   const path = configPath();
@@ -51,6 +100,7 @@ export function loadConfig(): LoadedConfig {
       pinnedSessions: parsed.pinnedSessions && typeof parsed.pinnedSessions === 'object'
         ? parsed.pinnedSessions
         : {},
+      appSettings: readAppSettings(parsed.appSettings),
     };
     // Old shape: a single `workingDirectory: string` shared by every
     // account. Surfaced here for migrateLegacyWorkingDirectory to consume —

@@ -382,8 +382,11 @@
       background: var(--muted);
       transition: transform .3s var(--spring), width var(--quick) ease, height var(--quick) ease, top var(--quick) ease, background-color var(--quick) ease;
     }
-    .toggle input:checked ~ .track { background: var(--brick); box-shadow: none; }
-    .toggle input:checked ~ .knob { top: 4px; width: 24px; height: 24px; transform: translateX(16px); background: var(--brick-ink); }
+    .toggle input:checked ~ .track { background: var(--accent); box-shadow: none; }
+    .toggle input:checked ~ .knob { top: 4px; width: 24px; height: 24px; transform: translateX(16px); background: var(--accent-ink); }
+    /* the skip-permissions switch: on is the risky way, so it goes brick */
+    .toggle.danger input:checked ~ .track { background: var(--brick); }
+    .toggle.danger input:checked ~ .knob { background: var(--brick-ink); }
     .toggle input:disabled ~ .track { opacity: .5; }
     .toggle input:focus-visible ~ .track { outline: 2px solid var(--accent); outline-offset: 3px; }
 
@@ -457,6 +460,11 @@
     .setting-row { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; }
     .setting-row + .setting-row { border-top: 1px solid var(--border); }
     .setting-title { font-size: 14px; }
+    .setting-row.inline { flex-direction: row; align-items: center; gap: 12px; }
+    .setting-row.inline .setting-text { flex: 1; min-width: 0; }
+    .setting-note { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .setting-note.bad { color: var(--brick); }
+    .chip:disabled { opacity: .45; pointer-events: none; }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; }
     .chip {
       display: inline-flex; align-items: center; gap: 6px;

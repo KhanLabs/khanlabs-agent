@@ -5,6 +5,7 @@ import { readAccounts, startRegistryWatch } from './ipc/registryWatcher';
 import { scanAllSessions, withDefaultAccount } from './ipc/sessionScan';
 import { deleteSessionFile, deleteSessionFiles, moveSessionsToAccount } from './ipc/sessionMerge';
 import { withEmails } from './ipc/accountIdentity';
+import { chosenTerminal } from './appSettings';
 
 export function registerIpcHandlers(getWindow: () => BrowserWindow | null): void {
   ipcMain.handle('config:get', () => {
@@ -96,7 +97,7 @@ export function registerIpcHandlers(getWindow: () => BrowserWindow | null): void
     if (!workingDirectory) {
       return { ok: false, message: `Set a working directory for "${name}" first.` };
     }
-    return startNewSession(readAccounts(runStoreRoot()), name, workingDirectory, Boolean(dangerouslySkipPermissions[name]));
+    return startNewSession(readAccounts(runStoreRoot()), name, workingDirectory, Boolean(dangerouslySkipPermissions[name]), chosenTerminal());
   });
 
   ipcMain.handle('sessions:list', async () => {
@@ -124,6 +125,7 @@ export function registerIpcHandlers(getWindow: () => BrowserWindow | null): void
       options.sessionId,
       options.cwd,
       Boolean(dangerouslySkipPermissions[options.targetAccount]),
+      chosenTerminal(),
     );
     if (result.ok) {
       getWindow()?.webContents.send('accounts:changed', withEmails(readAccounts(runStoreRoot())));

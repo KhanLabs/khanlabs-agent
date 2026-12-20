@@ -28,8 +28,22 @@ interface WindowControlsBridge {
   onStateChange: (callback: (state: WindowState) => void) => () => void;
 }
 
+interface AppSettingsView {
+  startWithWindows: boolean;
+  closeToTray: boolean;
+  terminal: 'cmd' | 'wt' | 'powershell';
+  rememberWindow: boolean;
+  alwaysOnTop: boolean;
+  hotkey: string;
+  windowsTerminalInstalled: boolean;
+  /** The chosen hotkey couldn't be registered: another app already uses it. */
+  hotkeyTaken: boolean;
+}
+
 interface TinyAgentBridge {
   windowControls: WindowControlsBridge;
+  getAppSettings: () => Promise<AppSettingsView>;
+  setAppSettings: (change: Partial<Omit<AppSettingsView, 'windowsTerminalInstalled' | 'hotkeyTaken'>>) => Promise<AppSettingsView>;
   getConfig: () => Promise<{ workingDirectoryByAccount: Record<string, string>; dangerouslySkipPermissions: Record<string, boolean>; pinnedSessions: Record<string, boolean> }>;
   getAppVersion: () => Promise<string>;
   setAccountWorkingDirectory: (name: string, path: string) => Promise<void>;

@@ -9,6 +9,9 @@ contextBridge.exposeInMainWorld('tinyAgent', {
   getConfig: () => ipcRenderer.invoke('config:get'),
   getAppVersion: () => ipcRenderer.invoke('app:getVersion'),
 
+  getAppSettings: () => ipcRenderer.invoke('appSettings:get'),
+  setAppSettings: (change: Record<string, unknown>) => ipcRenderer.invoke('appSettings:set', change),
+
   windowControls: {
     minimize: () => ipcRenderer.invoke('window:minimize'),
     toggleMaximize: () => ipcRenderer.invoke('window:toggleMaximize'),

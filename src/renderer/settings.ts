@@ -72,9 +72,10 @@ function applyTextSize(size: TextSizeChoice): void {
 /** One row of choice chips, like Amanah's ChoiceRow. */
 function choiceRow<T extends string>(
   title: string,
-  options: { key: T; label: string; swatch?: boolean }[],
+  options: { key: T; label: string; swatch?: boolean; disabled?: boolean }[],
   current: T,
   onPick: (key: T) => void,
+  note?: HTMLElement,
 ): HTMLElement {
   const row = document.createElement('div');
   row.className = 'setting-row';
@@ -99,6 +100,7 @@ function choiceRow<T extends string>(
     const text = document.createElement('span');
     text.textContent = option.label;
     chip.appendChild(text);
+    chip.disabled = Boolean(option.disabled);
     chip.addEventListener('click', () => {
       chips.querySelectorAll('.chip').forEach((c) => {
         c.classList.toggle('selected', c === chip);
@@ -110,7 +112,106 @@ function choiceRow<T extends string>(
   }
   row.appendChild(label);
   row.appendChild(chips);
+  if (note) row.appendChild(note);
   return row;
+}
+
+/** One on/off setting with a line under it, like Amanah's SettingRow + switch. */
+function switchRow(title: string, summary: string, checked: boolean, onChange: (on: boolean) => void): HTMLElement {
+  const row = document.createElement('label');
+  row.className = 'setting-row inline tap';
+  const text = document.createElement('div');
+  text.className = 'setting-text';
+  const t = document.createElement('div');
+  t.className = 'setting-title';
+  t.textContent = title;
+  const n = document.createElement('div');
+  n.className = 'setting-note';
+  n.textContent = summary;
+  text.appendChild(t);
+  text.appendChild(n);
+  const toggle = document.createElement('span');
+  toggle.className = 'toggle';
+  toggle.innerHTML = '<input type="checkbox" /><span class="track"></span><span class="knob"></span>';
+  const input = toggle.querySelector('input')!;
+  input.checked = checked;
+  input.setAttribute('aria-label', title);
+  input.addEventListener('change', () => onChange(input.checked));
+  row.appendChild(text);
+  row.appendChild(toggle);
+  return row;
+}
+
+const HOTKEY_LABELS: { key: string; label: string }[] = [
+  { key: '', label: 'Off' },
+  { key: 'Control+Alt+Space', label: 'Ctrl+Alt+Space' },
+  { key: 'Control+Shift+Space', label: 'Ctrl+Shift+Space' },
+  { key: 'Control+Alt+T', label: 'Ctrl+Alt+T' },
+];
+
+/** The settings that live in the main process (start with Windows, tray, terminal, window, hotkey). */
+async function appSettingsGroups(): Promise<HTMLElement[]> {
+  let settings: AppSettingsView;
+  try {
+    settings = await window.tinyAgent.getAppSettings();
+  } catch {
+    return [];
+  }
+  const save = async (change: Parameters<typeof window.tinyAgent.setAppSettings>[0]) => {
+    try {
+      settings = await window.tinyAgent.setAppSettings(change);
+      showHotkeyNote();
+    } catch {
+      // the switch shows the new state already; nothing to undo on screen
+    }
+  };
+
+  const hotkeyNote = document.createElement('div');
+  hotkeyNote.className = 'setting-note';
+  const showHotkeyNote = () => {
+    const chosen = HOTKEY_LABELS.find((h) => h.key === settings.hotkey);
+    if (!settings.hotkey) {
+      hotkeyNote.className = 'setting-note';
+      hotkeyNote.textContent = 'No hotkey.';
+    } else if (settings.hotkeyTaken) {
+      hotkeyNote.className = 'setting-note bad';
+      hotkeyNote.textContent = `${chosen?.label ?? settings.hotkey} is already used by another app. Pick another one.`;
+    } else {
+      hotkeyNote.className = 'setting-note';
+      hotkeyNote.textContent = `Press ${chosen?.label ?? settings.hotkey} anywhere to bring Tiny Agent to the front, or to put it away.`;
+    }
+  };
+  showHotkeyNote();
+
+  return [
+    settingsGroup('Windows', [
+      switchRow('Start with Windows', 'Opens in the tray when you sign in, ready when you need it.', settings.startWithWindows,
+        (on) => void save({ startWithWindows: on })),
+      switchRow('Keep running in the tray', 'The close button hides Tiny Agent in the tray. Quit from the tray icon.', settings.closeToTray,
+        (on) => void save({ closeToTray: on })),
+    ]),
+    settingsGroup('Sessions', [
+      choiceRow<AppSettingsView['terminal']>('Open sessions in', [
+        { key: 'cmd', label: 'Command Prompt' },
+        { key: 'wt', label: 'Windows Terminal', disabled: !settings.windowsTerminalInstalled },
+        { key: 'powershell', label: 'PowerShell' },
+      ], settings.terminal, (terminal) => void save({ terminal }),
+      (() => {
+        if (settings.windowsTerminalInstalled) return undefined;
+        const n = document.createElement('div');
+        n.className = 'setting-note';
+        n.textContent = 'Windows Terminal isn\'t installed on this PC.';
+        return n;
+      })()),
+    ]),
+    settingsGroup('Window', [
+      switchRow('Remember where it was', 'Reopens at the same place and size, if that still fits the screen.', settings.rememberWindow,
+        (on) => void save({ rememberWindow: on })),
+      switchRow('Always on top', 'Keeps Tiny Agent above other windows.', settings.alwaysOnTop,
+        (on) => void save({ alwaysOnTop: on })),
+      choiceRow('Hotkey', HOTKEY_LABELS, settings.hotkey, (hotkey) => void save({ hotkey }), hotkeyNote),
+    ]),
+  ];
 }
 
 function settingsGroup(title: string, rows: HTMLElement[]): HTMLElement {
@@ -131,6 +232,12 @@ function openSettingsPanel(): void {
   showPanel({
     title: 'Settings',
     render(body) {
+      // The main-process settings load asynchronously; they slot in after
+      // Appearance, ahead of About.
+      const appSlot = document.createElement('div');
+      appSlot.className = 'panel-body';
+      appSlot.style.display = 'contents';
+      void appSettingsGroups().then((groups) => groups.forEach((g) => appSlot.appendChild(g)));
       body.appendChild(settingsGroup('Appearance', [
         choiceRow<ThemeChoice>('Theme', [
           { key: 'system', label: 'System' },
@@ -153,6 +260,7 @@ function openSettingsPanel(): void {
           applyTextSize(size);
         }),
       ]));
+      body.appendChild(appSlot);
 
       const about = document.createElement('div');
       about.className = 'setting-row';

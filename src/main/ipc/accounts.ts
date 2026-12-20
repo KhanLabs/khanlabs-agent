@@ -4,7 +4,7 @@ import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { getFreshEnv } from '../freshEnv';
-import { runStoreRoot } from '../config';
+import { runStoreRoot, type TerminalChoice } from '../config';
 import { moveSessionToAccount } from './sessionMerge';
 import { isValidAccountName, accountSecretKey } from './accountValidation';
 import { resolveSecretsPath, saveUserSecret, unsetUserSecret } from './userSecrets';
@@ -43,17 +43,39 @@ const UNSAFE_PATH_PATTERN = /[\r\n"%&|<>^]/;
  * syntax is incorrect" and fell back to the app's own directory instead of
  * the intended one). A script file's content needs no such escaping.
  */
-function launchTerminal(commandLines: string[], env: NodeJS.ProcessEnv): void {
+function launchTerminal(commandLines: string[], env: NodeJS.ProcessEnv, terminal: TerminalChoice = 'cmd'): void {
   const scriptPath = join(tmpdir(), `khanlabs-tiny-agent-launch-${Date.now()}-${randomBytes(4).toString('hex')}.cmd`);
-  writeFileSync(scriptPath, `${['@echo off', ...commandLines].join('\r\n')}\r\n`, 'utf8');
+  // Windows Terminal opens its tabs from its own process, which doesn't
+  // reliably pass on the environment it was started with — so for anything
+  // but plain Command Prompt the script sets the account's config dir itself,
+  // so the session can never land under the wrong account.
+  const preamble: string[] = [];
+  if (terminal !== 'cmd' && env.CLAUDE_CONFIG_DIR) {
+    if (UNSAFE_PATH_PATTERN.test(env.CLAUDE_CONFIG_DIR)) throw new Error('Invalid account config directory.');
+    preamble.push(`set "CLAUDE_CONFIG_DIR=${env.CLAUDE_CONFIG_DIR}"`);
+  }
+  writeFileSync(scriptPath, `${['@echo off', ...preamble, ...commandLines].join('\r\n')}\r\n`, 'utf8');
+  const options = { shell: false, detached: true, windowsHide: false, env };
+
+  if (terminal === 'wt') {
+    // A new Windows Terminal window running the same script in cmd.
+    const wt = process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, 'Microsoft', 'WindowsApps', 'wt.exe') : '';
+    if (wt && existsSync(wt)) {
+      spawn(wt, ['-w', 'new', 'cmd.exe', '/k', scriptPath], options).unref();
+      return;
+    }
+    // not installed (any more): fall through to Command Prompt
+  } else if (terminal === 'powershell') {
+    // PowerShell runs the script (claude starts in the right folder, under
+    // the right account), and stays open at a PowerShell prompt afterwards.
+    const quoted = scriptPath.replace(/'/g, "''");
+    spawn('cmd.exe', ['/c', 'start', '""', 'powershell.exe', '-NoLogo', '-NoExit', '-Command', `& '${quoted}'`], options).unref();
+    return;
+  }
+
   // The empty '""' title argument is required: without it, `start` consumes
   // the first quoted token as the window title and the real command never runs.
-  spawn('cmd.exe', ['/c', 'start', '""', 'cmd.exe', '/k', scriptPath], {
-    shell: false,
-    detached: true,
-    windowsHide: false,
-    env,
-  }).unref();
+  spawn('cmd.exe', ['/c', 'start', '""', 'cmd.exe', '/k', scriptPath], options).unref();
 }
 
 /**
@@ -168,6 +190,7 @@ export async function resumeSession(
   sessionId: string,
   cwd: string,
   dangerouslySkipPermissions: boolean,
+  terminal: TerminalChoice = 'cmd',
 ): Promise<{ ok: boolean; message: string }> {
   if (!isValidAccountName(targetAccountName) || !isValidAccountName(sourceAccountName)) {
     return { ok: false, message: 'Invalid account name.' };
@@ -203,7 +226,7 @@ export async function resumeSession(
     // Bare interactive resume — no -p, no --output-format: this opens a
     // real terminal for the user, not a headless worker turn.
     const flag = dangerouslySkipPermissions ? ' --dangerously-skip-permissions' : '';
-    launchTerminal([...cdOrStop(cwd), `claude --resume ${sessionId}${flag}`], { ...getFreshEnv(), CLAUDE_CONFIG_DIR: target.config_dir_path });
+    launchTerminal([...cdOrStop(cwd), `claude --resume ${sessionId}${flag}`], { ...getFreshEnv(), CLAUDE_CONFIG_DIR: target.config_dir_path }, terminal);
   } catch (err) {
     return { ok: false, message: err instanceof Error ? err.message : String(err) };
   }
@@ -222,6 +245,7 @@ export function startNewSession(
   targetAccountName: string,
   workingDirectory: string,
   dangerouslySkipPermissions: boolean,
+  terminal: TerminalChoice = 'cmd',
 ): { ok: boolean; message: string } {
   if (!isValidAccountName(targetAccountName)) {
     return { ok: false, message: 'Invalid account name.' };
@@ -246,7 +270,7 @@ export function startNewSession(
 
   try {
     const command = dangerouslySkipPermissions ? 'claude --dangerously-skip-permissions' : 'claude';
-    launchTerminal([...cdOrStop(workingDirectory), command], { ...getFreshEnv(), CLAUDE_CONFIG_DIR: target.config_dir_path });
+    launchTerminal([...cdOrStop(workingDirectory), command], { ...getFreshEnv(), CLAUDE_CONFIG_DIR: target.config_dir_path }, terminal);
   } catch (err) {
     return { ok: false, message: err instanceof Error ? err.message : String(err) };
   }

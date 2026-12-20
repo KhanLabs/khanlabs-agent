@@ -1,6 +1,18 @@
 import { app, BrowserWindow, nativeTheme, screen, shell, type Rectangle } from 'electron';
 import { join } from 'node:path';
 import { registerIpcHandlers } from './ipcHandlers';
+import {
+  applyAppSettingsAtStart,
+  currentAppSettings,
+  isQuitting,
+  markQuitting,
+  registerAppSettingsIpc,
+  savedBounds,
+  savedMaximized,
+  startedHidden,
+  trackWindowPlace,
+  type WindowHooks,
+} from './appSettings';
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -41,12 +53,38 @@ function keepOnScreen(win: BrowserWindow): void {
   }
 }
 
+// Brings the window back from the tray, the taskbar or behind other windows.
+function showWindow(): void {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createWindow();
+    return;
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+// The hotkey: bring it to the front, or put it away if it's already there.
+function toggleWindow(): void {
+  if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && mainWindow.isFocused() && !mainWindow.isMinimized()) {
+    if (currentAppSettings().closeToTray) mainWindow.hide();
+    else mainWindow.minimize();
+    return;
+  }
+  showWindow();
+}
+
+const windowHooks: WindowHooks = { getWindow: () => mainWindow, showWindow, toggleWindow };
+
 function createWindow(): void {
   // Open on the screen the mouse is on, sized for that screen's scale.
   const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
-  const initial = fittedBounds(display.workArea);
+  // Where it was last time, if that's remembered and still on a screen.
+  const initial = savedBounds() ?? fittedBounds(display.workArea);
   mainWindow = new BrowserWindow({
     ...initial,
+    // Started by Windows at sign-in: stay in the tray until opened.
+    show: !startedHidden(),
     minWidth: Math.min(MINIMUM.width, display.workArea.width),
     minHeight: Math.min(MINIMUM.height, display.workArea.height),
     autoHideMenuBar: true,
@@ -93,6 +131,18 @@ function createWindow(): void {
   mainWindow.on('leave-full-screen', sendWindowState);
 
   const win = mainWindow;
+  if (savedMaximized() && !startedHidden()) win.maximize();
+  trackWindowPlace(win);
+
+  // With "keep running in the tray" on, the close button hides the window;
+  // Quit in the tray menu (or quitting Windows) really quits.
+  win.on('close', (event) => {
+    if (!isQuitting() && currentAppSettings().closeToTray) {
+      event.preventDefault();
+      win.hide();
+    }
+  });
+
   const onDisplayChange = () => keepOnScreen(win);
   screen.on('display-metrics-changed', onDisplayChange);
   screen.on('display-removed', onDisplayChange);
@@ -125,16 +175,14 @@ if (!app.requestSingleInstanceLock()) {
   // A second launch attempt (blocked above by requestSingleInstanceLock)
   // fires this in the primary instance — restore if minimized, then focus, so
   // the second click does something useful instead of silently no-op-ing.
-  app.on('second-instance', () => {
-    if (mainWindow) {
-      if (mainWindow.isMinimized()) mainWindow.restore();
-      mainWindow.focus();
-    }
-  });
+  app.on('second-instance', () => showWindow());
+  app.on('before-quit', () => markQuitting());
 
   app.whenReady().then(() => {
     registerIpcHandlers(() => mainWindow);
+    registerAppSettingsIpc(windowHooks);
     createWindow();
+    applyAppSettingsAtStart(windowHooks);
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();

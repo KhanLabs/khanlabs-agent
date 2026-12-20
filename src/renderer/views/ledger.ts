@@ -744,7 +744,7 @@ function initLedgerView(root: HTMLElement): void {
           <div class="panel-section">
             <div class="panel-section-title">Session start</div>
             <div class="field-row" style="align-items:center;">
-              <label class="toggle" title="Launch new/resumed terminal sessions for this account with --dangerously-skip-permissions.">
+              <label class="toggle danger" title="Launch new/resumed terminal sessions for this account with --dangerously-skip-permissions.">
                 <input type="checkbox" id="panel-skip-permissions" ${skipPermissionsByAccount[name] ? 'checked' : ''} />
                 <span class="track"></span><span class="knob"></span>
               </label>
