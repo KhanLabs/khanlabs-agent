@@ -2,8 +2,9 @@ function applyTheme(theme: 'dark' | 'light'): void {
   document.documentElement.setAttribute('data-theme', theme);
   const toggleButton = document.getElementById('theme-toggle');
   if (toggleButton) {
-    toggleButton.innerHTML = icon(theme === 'dark' ? 'moon' : 'sun', 15);
+    toggleButton.innerHTML = icon(theme === 'dark' ? 'moon' : 'sun', 20);
     toggleButton.title = theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
+    toggleButton.setAttribute('aria-label', toggleButton.title);
   }
 }
 
@@ -40,12 +41,12 @@ function initWindowControls(): void {
   const closeBtn = document.getElementById('win-close');
   if (!controls || !minBtn || !maxBtn || !closeBtn) return;
 
-  minBtn.innerHTML = icon('win-min', 15);
-  closeBtn.innerHTML = icon('win-close', 15);
+  minBtn.innerHTML = icon('win-min', 20);
+  closeBtn.innerHTML = icon('win-close', 20);
 
   const showState = (state: WindowState) => {
     const restore = state.maximized || state.fullScreen;
-    maxBtn.innerHTML = icon(restore ? 'win-restore' : 'win-max', 15);
+    maxBtn.innerHTML = icon(restore ? 'win-restore' : 'win-max', 20);
     const label = state.fullScreen ? 'Exit full screen' : state.maximized ? 'Restore down' : 'Maximize';
     maxBtn.title = label;
     maxBtn.setAttribute('aria-label', label);
@@ -63,11 +64,13 @@ function initWindowControls(): void {
 (function main() {
   initTheme();
   initWindowControls();
+  const heart = document.getElementById('about-heart');
+  if (heart) heart.innerHTML = icon('heart', 14);
   initLedgerView(document.querySelector('main.layout')!);
 
   void (async () => {
     const version = await window.tinyAgent.getAppVersion();
     const versionEl = document.getElementById('about-version');
-    if (versionEl) versionEl.textContent = `KhanLabs Tiny Agent v${version}`;
+    if (versionEl) versionEl.textContent = `Tiny Agent ${version}`;
   })();
 })();

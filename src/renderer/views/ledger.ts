@@ -29,17 +29,17 @@ function initLedgerView(root: HTMLElement): void {
   ledgerEl.innerHTML = `
     <div class="ledger-toolbar">
       <div class="ledger-search-field">
-        <span class="icon-search">${icon('search', 15)}</span>
+        <span class="icon-search">${icon('search', 22)}</span>
         <input type="text" id="ledger-search" placeholder="Search sessions by title, project, or account…" />
       </div>
-      <button class="btn btn-ghost btn-sm btn-icon" id="ledger-pinned-filter" title="Show pinned sessions only">${icon('star', 14)}</button>
+      <button class="btn btn-sm" id="ledger-pinned-filter" title="Show pinned sessions only">${icon('star', 18)}<span>Pinned</span></button>
       <select id="ledger-sort">
         <option value="recent">Most recent</option>
         <option value="oldest">Oldest first</option>
         <option value="title">Title (A–Z)</option>
         <option value="account">Account (A–Z)</option>
       </select>
-      <button class="btn btn-ghost btn-sm" id="ledger-refresh">${icon('refresh', 14)}<span>Refresh</span></button>
+      <button class="btn btn-icon" id="ledger-refresh" title="Refresh" aria-label="Refresh">${icon('refresh', 22)}</button>
     </div>
     <div class="bulk-toolbar" id="bulk-toolbar"></div>
     <div class="banner" id="ledger-banner"></div>
@@ -129,37 +129,53 @@ function initLedgerView(root: HTMLElement): void {
     return best;
   }
 
-  function sparklineSvg(counts: number[]): string {
+  // The last 14 days as small bars, like the week card in the Amanah app.
+  // Shown only on the open account, so the list stays calm.
+  function weekBarsHtml(counts: number[]): string {
     const max = Math.max(1, ...counts);
-    const w = 200;
-    const h = 20;
-    const stepX = counts.length > 1 ? w / (counts.length - 1) : 0;
-    const points = counts.map((c, i) => `${(i * stepX).toFixed(1)},${(h - (c / max) * (h - 2)).toFixed(1)}`).join(' ');
-    // Full-width now that it's its own row rather than squeezed beside the
-    // name/actions — preserveAspectRatio="none" lets it stretch to fill.
-    return `<svg width="100%" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" class="sparkline rail-entry-sparkline" aria-hidden="true"><polyline points="${points}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    const total = counts.reduce((sum, c) => sum + c, 0);
+    const bars = counts.map((c, i) => `<i class="${c > 0 ? 'on' : ''}" style="height:${Math.max(10, (c / max) * 100).toFixed(0)}%;animation-delay:${i * 18}ms"></i>`).join('');
+    return `<div class="week" aria-hidden="true">${bars}</div><div class="week-label">${total} in the last 14 days</div>`;
   }
 
   function buildRailEntry(acct: AccountEntry): HTMLElement {
+    const isActive = selectedAccount === acct.name;
     const entry = document.createElement('div');
-    entry.className = `rail-entry${selectedAccount === acct.name ? ' active' : ''}`;
+    entry.className = `rail-entry tap${isActive ? ' active' : ''}`;
+    entry.tabIndex = 0;
+    entry.setAttribute('role', 'button');
+    entry.setAttribute('aria-pressed', String(isActive));
 
     const top = document.createElement('div');
     top.className = 'rail-entry-top';
 
-    const statusWrap = document.createElement('span');
-    statusWrap.innerHTML = '<span class="status-dot" title="Ready"></span>';
+    const avatar = document.createElement('span');
+    avatar.className = 'avatar';
+    avatar.innerHTML = icon(acct.mode === 'api_env' ? 'key' : 'person', 22);
 
+    const text = document.createElement('div');
+    text.className = 'rail-entry-text';
     const nameEl = document.createElement('div');
     nameEl.className = 'rail-entry-name';
     nameEl.textContent = acct.name;
     nameEl.title = acct.email ? `${acct.name} · ${acct.email}` : acct.name;
 
+    const statsEl = document.createElement('div');
+    statsEl.className = 'rail-entry-stats';
+    const count = sessionCountFor(acct.name);
+    const lastActive = lastActiveFor(acct.name);
+    statsEl.textContent = count === 0
+      ? `${modeLabel(acct.mode)} · no sessions yet`
+      : `${modeLabel(acct.mode)} · ${count} session${count === 1 ? '' : 's'} · ${relativeTime(lastActive!)}`;
+    statsEl.title = statsEl.textContent;
+    text.appendChild(nameEl);
+    text.appendChild(statsEl);
+
     const actions = document.createElement('div');
     actions.className = 'rail-entry-actions';
     const startBtn = document.createElement('button');
-    startBtn.className = 'btn btn-ghost btn-sm btn-icon';
-    startBtn.innerHTML = icon('play', 13);
+    startBtn.className = 'round-btn tap';
+    startBtn.innerHTML = icon('play', 20);
     startBtn.title = 'Start new session';
     startBtn.setAttribute('aria-label', `Start a new session as ${acct.name}`);
     startBtn.addEventListener('click', (event) => {
@@ -167,8 +183,8 @@ function initLedgerView(root: HTMLElement): void {
       void startNewSessionFor(acct.name);
     });
     const gearBtn = document.createElement('button');
-    gearBtn.className = 'btn btn-ghost btn-sm btn-icon';
-    gearBtn.innerHTML = icon('settings', 13);
+    gearBtn.className = 'round-btn tap';
+    gearBtn.innerHTML = icon('settings', 20);
     gearBtn.title = 'Account settings';
     gearBtn.setAttribute('aria-label', `Settings for ${acct.name}`);
     gearBtn.addEventListener('click', (event) => {
@@ -178,36 +194,24 @@ function initLedgerView(root: HTMLElement): void {
     actions.appendChild(startBtn);
     actions.appendChild(gearBtn);
 
-    top.appendChild(statusWrap);
-    top.appendChild(nameEl);
+    top.appendChild(avatar);
+    top.appendChild(text);
     top.appendChild(actions);
-
-    const metaEl = document.createElement('div');
-    metaEl.className = 'rail-entry-meta';
-    metaEl.textContent = modeLabel(acct.mode);
-
-    const statsEl = document.createElement('div');
-    statsEl.className = 'rail-entry-stats';
-    const count = sessionCountFor(acct.name);
-    const lastActive = lastActiveFor(acct.name);
-    statsEl.textContent = count === 0
-      ? 'No sessions yet'
-      : `${count} session${count === 1 ? '' : 's'} · ${relativeTime(lastActive!)}`;
-    statsEl.title = statsEl.textContent;
-
-    const sparkWrap = document.createElement('span');
-    sparkWrap.innerHTML = sparklineSvg(computeSparkline(acct.name));
-
     entry.appendChild(top);
-    entry.appendChild(metaEl);
-    entry.appendChild(statsEl);
-    entry.appendChild(sparkWrap);
+    if (isActive && count > 0) entry.insertAdjacentHTML('beforeend', weekBarsHtml(computeSparkline(acct.name)));
 
-    entry.addEventListener('click', () => {
+    const open = () => {
       selectedAccount = acct.name;
       selectedFilePaths.clear();
       renderRail();
       renderLedger();
+    };
+    entry.addEventListener('click', open);
+    entry.addEventListener('keydown', (event) => {
+      if (event.target === entry && (event.key === 'Enter' || event.key === ' ')) {
+        event.preventDefault();
+        open();
+      }
     });
 
     return entry;
@@ -217,19 +221,31 @@ function initLedgerView(root: HTMLElement): void {
     railEl.textContent = '';
 
     const allEntry = document.createElement('div');
-    allEntry.className = `rail-entry${selectedAccount === null ? ' active' : ''}`;
+    allEntry.className = `rail-entry tap${selectedAccount === null ? ' active' : ''}`;
+    allEntry.tabIndex = 0;
+    allEntry.setAttribute('role', 'button');
+    allEntry.setAttribute('aria-pressed', String(selectedAccount === null));
     allEntry.innerHTML = `
       <div class="rail-entry-top">
-        <span class="status-dot" style="background: var(--clay);"></span>
-        <div class="rail-entry-name">All accounts</div>
+        <span class="avatar">${icon('layers', 22)}</span>
+        <div class="rail-entry-text">
+          <div class="rail-entry-name">All accounts</div>
+          <div class="rail-entry-stats">${sessions.length} session${sessions.length === 1 ? '' : 's'}</div>
+        </div>
       </div>
-      <div class="rail-entry-meta">${sessions.length} session${sessions.length === 1 ? '' : 's'}</div>
     `;
-    allEntry.addEventListener('click', () => {
+    const openAll = () => {
       selectedAccount = null;
       selectedFilePaths.clear();
       renderRail();
       renderLedger();
+    };
+    allEntry.addEventListener('click', openAll);
+    allEntry.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        openAll();
+      }
     });
     railEl.appendChild(allEntry);
 
@@ -242,9 +258,11 @@ function initLedgerView(root: HTMLElement): void {
       railEl.appendChild(buildRailEntry(acct));
     }
 
-    const addRow = document.createElement('div');
-    addRow.className = 'rail-add';
-    addRow.innerHTML = `${icon('plus', 14)}<span>Add account</span>`;
+    const addRow = document.createElement('button');
+    addRow.className = 'rail-add tap';
+    addRow.style.background = 'transparent';
+    addRow.style.font = 'inherit';
+    addRow.innerHTML = `${icon('plus', 20)}<span>Add account</span>`;
     addRow.addEventListener('click', () => openAddAccountPanel());
     railEl.appendChild(addRow);
   }
@@ -304,6 +322,11 @@ function initLedgerView(root: HTMLElement): void {
     });
     row.appendChild(selectCheckbox);
 
+    const avatar = document.createElement('span');
+    avatar.className = 'avatar';
+    avatar.innerHTML = icon('terminal', 22);
+    row.appendChild(avatar);
+
     const main = document.createElement('div');
     main.className = 'session-main';
     const titleLine = document.createElement('div');
@@ -312,7 +335,7 @@ function initLedgerView(root: HTMLElement): void {
       const pinMark = document.createElement('span');
       pinMark.className = 'pin-mark';
       pinMark.title = 'Pinned';
-      pinMark.innerHTML = icon('star', 13);
+      pinMark.innerHTML = icon('star', 16);
       titleLine.appendChild(pinMark);
     }
     const titleEl = document.createElement('div');
@@ -357,8 +380,8 @@ function initLedgerView(root: HTMLElement): void {
     const actions = document.createElement('div');
     actions.className = 'session-actions';
     const pinButton = document.createElement('button');
-    pinButton.className = `btn btn-ghost btn-sm btn-icon pin-btn on-hover${pinnedSessions[session.sessionId] ? ' pinned' : ''}`;
-    pinButton.innerHTML = icon('star', 13);
+    pinButton.className = `btn btn-icon pin-btn on-hover${pinnedSessions[session.sessionId] ? ' pinned' : ''}`;
+    pinButton.innerHTML = icon(pinnedSessions[session.sessionId] ? 'star' : 'star-outline', 22);
     pinButton.title = pinnedSessions[session.sessionId] ? 'Unpin' : 'Pin';
     pinButton.setAttribute('aria-label', pinButton.title);
     pinButton.addEventListener('click', () => {
@@ -393,8 +416,8 @@ function initLedgerView(root: HTMLElement): void {
       select.appendChild(option);
     }
     const resumeButton = document.createElement('button');
-    resumeButton.className = 'btn btn-primary btn-sm';
-    resumeButton.innerHTML = `${icon('play', 13)}<span>Resume</span>`;
+    resumeButton.className = 'btn btn-primary';
+    resumeButton.innerHTML = `${icon('play', 20)}<span>Resume</span>`;
     resumeButton.addEventListener('click', () => {
       void (async () => {
         const targetAccount = select.value;
@@ -418,8 +441,8 @@ function initLedgerView(root: HTMLElement): void {
       })();
     });
     const deleteButton = document.createElement('button');
-    deleteButton.className = 'btn btn-danger btn-sm btn-icon on-hover';
-    deleteButton.innerHTML = icon('trash', 13);
+    deleteButton.className = 'btn btn-danger btn-icon on-hover';
+    deleteButton.innerHTML = icon('trash', 22);
     deleteButton.title = 'Delete this session';
     deleteButton.setAttribute('aria-label', 'Delete this session');
     deleteButton.addEventListener('click', () => {
@@ -470,9 +493,9 @@ function initLedgerView(root: HTMLElement): void {
     bulkToolbarEl.innerHTML = `
       <span class="bulk-toolbar-count"></span>
       <select id="bulk-move-target"></select>
-      <button class="btn btn-primary btn-sm" id="bulk-move">${icon('play', 13)}<span>Move</span></button>
-      <button class="btn btn-danger btn-sm" id="bulk-delete">${icon('trash', 13)}<span>Delete</span></button>
-      <button class="btn btn-ghost btn-sm" id="bulk-clear">${icon('x', 13)}<span>Clear</span></button>
+      <button class="btn btn-primary btn-sm" id="bulk-move"><span>Move</span></button>
+      <button class="btn btn-danger btn-sm" id="bulk-delete">${icon('trash', 18)}<span>Delete</span></button>
+      <button class="btn btn-icon" id="bulk-clear" title="Clear selection" aria-label="Clear selection">${icon('x', 22)}</button>
     `;
     bulkToolbarEl.querySelector<HTMLElement>('.bulk-toolbar-count')!.textContent =
       `${selectedFilePaths.size} selected`;
@@ -653,11 +676,11 @@ function initLedgerView(root: HTMLElement): void {
               </label>
               <span class="hint">Skip permissions (--dangerously-skip-permissions)</span>
             </div>
-            <button class="btn btn-primary btn-sm" id="panel-start-session">${icon('play', 13)}<span>Start new session</span></button>
+            <button class="btn btn-primary btn-sm" id="panel-start-session">${icon('play', 18)}<span>Start new session</span></button>
           </div>
           <div class="panel-section">
             <div class="panel-section-title">Danger zone</div>
-            <button class="btn btn-danger btn-sm" id="panel-remove-account">${icon('trash', 13)}<span>Remove account</span></button>
+            <button class="btn btn-danger btn-sm" id="panel-remove-account">${icon('trash', 18)}<span>Remove account</span></button>
           </div>
           <div class="banner" id="panel-banner"></div>
         `;
@@ -787,7 +810,7 @@ function initLedgerView(root: HTMLElement): void {
             <input type="password" id="acct-key" placeholder="Leave blank to use OAuth login instead" />
           </div>
           <button class="btn btn-primary" id="acct-submit-key">Add via API key</button>
-          <button class="btn btn-ghost" id="acct-oauth">${icon('key', 14)}<span>Launch OAuth login (Pro/Max)</span></button>
+          <button class="btn btn-ghost" id="acct-oauth">${icon('key', 18)}<span>Launch OAuth login (Pro/Max)</span></button>
           <div class="banner" id="acct-banner"></div>
         `;
         const nameInput = body.querySelector<HTMLInputElement>('#acct-name')!;
@@ -962,7 +985,7 @@ function initLedgerView(root: HTMLElement): void {
     const retry = document.createElement('button');
     retry.className = 'btn btn-ghost btn-sm';
     retry.style.marginTop = '14px';
-    retry.innerHTML = `${icon('refresh', 14)}<span>Retry</span>`;
+    retry.innerHTML = `${icon('refresh', 18)}<span>Retry</span>`;
     retry.addEventListener('click', () => { void loadInitialData(); });
     listError.appendChild(message);
     listError.appendChild(retry);

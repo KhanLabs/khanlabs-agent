@@ -17,7 +17,7 @@ function createWindow(): void {
     frame: false,
     // Match the first paint to the theme the renderer will pick, so the
     // window never flashes the wrong colour while it loads.
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0E1011' : '#F7F6F2',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0B0D0E' : '#FEF7FF',
     title: 'Tiny Agent · KhanLabs',
     icon: join(__dirname, '..', 'renderer', 'icon.png'),
     webPreferences: {

@@ -92,9 +92,10 @@ function showPanel(options: PanelOptions): PanelHandle {
   const titleEl = document.createElement('h3');
   titleEl.textContent = options.title;
   const closeBtn = document.createElement('button');
-  closeBtn.className = 'btn btn-ghost btn-sm panel-close';
-  closeBtn.innerHTML = icon('x', 14);
+  closeBtn.className = 'btn btn-icon panel-close';
+  closeBtn.innerHTML = icon('x', 22);
   closeBtn.title = 'Close';
+  closeBtn.setAttribute('aria-label', 'Close');
   header.appendChild(titleEl);
   header.appendChild(closeBtn);
 
