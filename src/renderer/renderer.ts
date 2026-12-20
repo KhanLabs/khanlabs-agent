@@ -1,5 +1,5 @@
 function applyTheme(theme: 'dark' | 'light'): void {
-  document.documentElement.setAttribute('data-theme', theme);
+  document.documentElement.setAttribute('data-mode', theme);
   const toggleButton = document.getElementById('theme-toggle');
   if (toggleButton) {
     toggleButton.innerHTML = icon(theme === 'dark' ? 'moon' : 'sun', 20);
@@ -9,19 +9,22 @@ function applyTheme(theme: 'dark' | 'light'): void {
 }
 
 function initTheme(): void {
-  // With no saved choice, follow Windows' own light/dark setting (the inline
-  // script in index.html already applied it before first paint).
+  // Same order as the inline script in index.html: your saved choice, then a
+  // theme the hosting page set, then Windows' own light/dark setting.
+  const root = document.documentElement;
   let theme: 'dark' | 'light' = window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  const host = root.getAttribute('data-theme');
+  if (host === 'light' || host === 'dark') theme = host;
   try {
     const saved = localStorage.getItem('ao-theme');
     if (saved === 'light' || saved === 'dark') theme = saved;
   } catch {
-    // localStorage can throw in locked-down contexts — the system setting stands.
+    // localStorage can throw in locked-down contexts — the other sources stand.
   }
   applyTheme(theme);
 
   document.getElementById('theme-toggle')?.addEventListener('click', () => {
-    const next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+    const next = document.documentElement.getAttribute('data-mode') === 'light' ? 'dark' : 'light';
     try {
       localStorage.setItem('ao-theme', next);
     } catch {
