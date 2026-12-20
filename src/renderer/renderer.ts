@@ -8,11 +8,14 @@ function applyTheme(theme: 'dark' | 'light'): void {
 }
 
 function initTheme(): void {
-  let theme: 'dark' | 'light' = 'dark';
+  // With no saved choice, follow Windows' own light/dark setting (the inline
+  // script in index.html already applied it before first paint).
+  let theme: 'dark' | 'light' = window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   try {
-    if (localStorage.getItem('ao-theme') === 'light') theme = 'light';
+    const saved = localStorage.getItem('ao-theme');
+    if (saved === 'light' || saved === 'dark') theme = saved;
   } catch {
-    // localStorage can throw in locked-down contexts — dark stays the default.
+    // localStorage can throw in locked-down contexts — the system setting stands.
   }
   applyTheme(theme);
 

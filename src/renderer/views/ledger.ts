@@ -11,7 +11,6 @@ function initLedgerView(root: HTMLElement): void {
   const ledgerEl = root.querySelector<HTMLElement>('#ledger')!;
 
   const NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
-  const INK_UNDERLINE_SVG = '<svg class="ink-underline" viewBox="0 0 200 8" preserveAspectRatio="none"><path d="M2 4 Q 50 1 100 4 T 198 4"/></svg>';
 
   let accounts: AccountEntry[] = [];
   let sessions: SessionSummary[] = [];
@@ -23,6 +22,9 @@ function initLedgerView(root: HTMLElement): void {
   let sortOrder: SortOrder = loadSortOrder();
   let showPinnedOnly = false;
   let selectedFilePaths = new Set<string>();
+  // Rows rise in once, on the first real load — not on every re-render from
+  // typing in search or pinning, which would make the list flicker.
+  let hasAnimatedIn = false;
 
   ledgerEl.innerHTML = `
     <div class="ledger-toolbar">
@@ -159,6 +161,7 @@ function initLedgerView(root: HTMLElement): void {
     startBtn.className = 'btn btn-ghost btn-sm btn-icon';
     startBtn.innerHTML = icon('play', 13);
     startBtn.title = 'Start new session';
+    startBtn.setAttribute('aria-label', `Start a new session as ${acct.name}`);
     startBtn.addEventListener('click', (event) => {
       event.stopPropagation();
       void startNewSessionFor(acct.name);
@@ -167,6 +170,7 @@ function initLedgerView(root: HTMLElement): void {
     gearBtn.className = 'btn btn-ghost btn-sm btn-icon';
     gearBtn.innerHTML = icon('settings', 13);
     gearBtn.title = 'Account settings';
+    gearBtn.setAttribute('aria-label', `Settings for ${acct.name}`);
     gearBtn.addEventListener('click', (event) => {
       event.stopPropagation();
       openAccountSettingsPanel(acct.name);
@@ -198,7 +202,6 @@ function initLedgerView(root: HTMLElement): void {
     entry.appendChild(metaEl);
     entry.appendChild(statsEl);
     entry.appendChild(sparkWrap);
-    entry.insertAdjacentHTML('beforeend', INK_UNDERLINE_SVG);
 
     entry.addEventListener('click', () => {
       selectedAccount = acct.name;
@@ -221,7 +224,6 @@ function initLedgerView(root: HTMLElement): void {
         <div class="rail-entry-name">All accounts</div>
       </div>
       <div class="rail-entry-meta">${sessions.length} session${sessions.length === 1 ? '' : 's'}</div>
-      ${INK_UNDERLINE_SVG}
     `;
     allEntry.addEventListener('click', () => {
       selectedAccount = null;
@@ -304,10 +306,22 @@ function initLedgerView(root: HTMLElement): void {
 
     const main = document.createElement('div');
     main.className = 'session-main';
+    const titleLine = document.createElement('div');
+    titleLine.className = 'session-title-line';
+    if (pinnedSessions[session.sessionId]) {
+      const pinMark = document.createElement('span');
+      pinMark.className = 'pin-mark';
+      pinMark.title = 'Pinned';
+      pinMark.innerHTML = icon('star', 13);
+      titleLine.appendChild(pinMark);
+    }
     const titleEl = document.createElement('div');
-    titleEl.className = 'session-title';
-    titleEl.textContent = session.title ?? (session.preview || '(no preview)');
-    main.appendChild(titleEl);
+    const titleText = session.title ?? session.preview;
+    titleEl.className = `session-title${titleText ? '' : ' untitled'}`;
+    titleEl.textContent = titleText || 'Untitled session';
+    titleEl.title = titleEl.textContent;
+    titleLine.appendChild(titleEl);
+    main.appendChild(titleLine);
     if (session.title && session.preview) {
       const snippet = document.createElement('div');
       snippet.className = 'session-snippet';
@@ -318,26 +332,35 @@ function initLedgerView(root: HTMLElement): void {
     const meta = document.createElement('div');
     meta.className = 'session-meta';
     const acctSpan = document.createElement('span');
+    acctSpan.className = 'acct-pill';
     acctSpan.textContent = session.accountName;
     const cwdSpan = document.createElement('span');
     cwdSpan.className = 'cwd';
     cwdSpan.textContent = session.cwd;
     cwdSpan.title = session.cwd;
+    const timestampEl = document.createElement('span');
+    timestampEl.className = 'session-timestamp';
+    timestampEl.textContent = relativeTime(session.mtimeMs);
+    timestampEl.title = new Date(session.mtimeMs).toLocaleString();
+    const sep = () => {
+      const dot = document.createElement('span');
+      dot.className = 'sep';
+      dot.textContent = '·';
+      return dot;
+    };
     meta.appendChild(acctSpan);
+    meta.appendChild(timestampEl);
+    meta.appendChild(sep());
     meta.appendChild(cwdSpan);
     main.appendChild(meta);
-
-    const timestampEl = document.createElement('div');
-    timestampEl.className = 'session-timestamp';
-    timestampEl.textContent = `${relativeTime(session.mtimeMs)} · ${new Date(session.mtimeMs).toLocaleString()}`;
-    main.appendChild(timestampEl);
 
     const actions = document.createElement('div');
     actions.className = 'session-actions';
     const pinButton = document.createElement('button');
-    pinButton.className = `btn btn-ghost btn-sm btn-icon pin-btn${pinnedSessions[session.sessionId] ? ' pinned' : ''}`;
+    pinButton.className = `btn btn-ghost btn-sm btn-icon pin-btn on-hover${pinnedSessions[session.sessionId] ? ' pinned' : ''}`;
     pinButton.innerHTML = icon('star', 13);
     pinButton.title = pinnedSessions[session.sessionId] ? 'Unpin' : 'Pin';
+    pinButton.setAttribute('aria-label', pinButton.title);
     pinButton.addEventListener('click', () => {
       void (async () => {
         const previousPinned = pinnedSessions;
@@ -357,6 +380,7 @@ function initLedgerView(root: HTMLElement): void {
     });
     actions.appendChild(pinButton);
     const select = document.createElement('select');
+    select.title = 'Account to resume this session as';
     for (const acct of accounts) {
       // Mirrors resumeSession's own acceptance condition (accounts.ts) — an
       // api_env account has no interactive session to resume into, so never
@@ -394,14 +418,15 @@ function initLedgerView(root: HTMLElement): void {
       })();
     });
     const deleteButton = document.createElement('button');
-    deleteButton.className = 'btn btn-danger btn-sm btn-icon';
+    deleteButton.className = 'btn btn-danger btn-sm btn-icon on-hover';
     deleteButton.innerHTML = icon('trash', 13);
     deleteButton.title = 'Delete this session';
+    deleteButton.setAttribute('aria-label', 'Delete this session');
     deleteButton.addEventListener('click', () => {
       void (async () => {
         const proceed = await showModal({
           title: 'Delete this session?',
-          body: `This cannot be undone.\n\n"${session.title ?? session.preview ?? '(no preview)'}"`,
+          body: `This cannot be undone.\n\n"${session.title ?? (session.preview || 'Untitled session')}"`,
           confirmLabel: 'Delete',
           danger: true,
         });
@@ -419,7 +444,14 @@ function initLedgerView(root: HTMLElement): void {
         }
       })();
     });
-    actions.appendChild(select);
+    // "Resume as" only matters when there's more than one account to pick
+    // from; with one, the picker would just repeat the account pill.
+    const resumeAs = document.createElement('label');
+    resumeAs.className = 'resume-as on-hover';
+    resumeAs.textContent = 'as';
+    resumeAs.appendChild(select);
+    if (select.options.length <= 1) resumeAs.style.display = 'none';
+    actions.appendChild(resumeAs);
     actions.appendChild(resumeButton);
     actions.appendChild(deleteButton);
 
@@ -535,7 +567,7 @@ function initLedgerView(root: HTMLElement): void {
     const unpinned = sortSessions(filtered.filter((s) => !pinnedSessions[s.sessionId]), sortOrder);
     const sorted = [...pinned, ...unpinned];
 
-    headingEl.textContent = selectedAccount === null ? 'All sessions' : `Sessions · ${selectedAccount}`;
+    headingEl.textContent = selectedAccount === null ? 'All sessions' : selectedAccount;
     renderBulkToolbar();
     updateSelectAllState();
 
@@ -543,14 +575,32 @@ function initLedgerView(root: HTMLElement): void {
     if (sorted.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'empty-state';
-      empty.textContent = sessions.length === 0 ? 'No saved sessions found yet.' : 'No sessions match your filters.';
+      const emptyTitle = document.createElement('div');
+      emptyTitle.className = 'empty-state-title';
+      const emptyHint = document.createElement('div');
+      emptyHint.className = 'hint';
+      if (sessions.length === 0) {
+        emptyTitle.textContent = 'No sessions yet';
+        emptyHint.textContent = 'Start one from an account on the left, and it will show up here.';
+      } else {
+        emptyTitle.textContent = 'Nothing matches';
+        emptyHint.textContent = 'Try another search, or turn off the pinned-only filter.';
+      }
+      empty.appendChild(emptyTitle);
+      empty.appendChild(emptyHint);
       listEl.appendChild(empty);
       return;
     }
 
-    for (const session of sorted) {
-      listEl.appendChild(buildSessionRow(session));
-    }
+    const animate = !hasAnimatedIn;
+    hasAnimatedIn = true;
+    listEl.classList.toggle('animate-in', animate);
+    sorted.forEach((session, index) => {
+      const row = buildSessionRow(session);
+      if (animate) row.style.setProperty('--i', String(Math.min(index, 12)));
+      listEl.appendChild(row);
+    });
+    if (animate) window.setTimeout(() => listEl.classList.remove('animate-in'), 900);
   }
 
   async function startNewSessionFor(name: string): Promise<void> {
