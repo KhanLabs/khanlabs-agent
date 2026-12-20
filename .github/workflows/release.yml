@@ -1,6 +1,7 @@
 # Builds the portable Windows .exe on GitHub and puts it on a DRAFT release.
 # Runs when a version tag (v1.2.3) is pushed, or by hand from the Actions tab
-# (by hand it only builds and keeps the .exe as a workflow artifact).
+# with a version number (the draft then targets the commit it was run on, and
+# GitHub creates the tag when the draft is published).
 # A draft release is only visible to people with write access; publish it
 # from the Releases page when it's ready.
 name: Build and release
@@ -9,6 +10,11 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version for the draft release, like 3.2.0 (leave empty to only build)'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -49,19 +55,20 @@ jobs:
           if-no-files-found: error
 
       - name: Create the draft release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.version != ''
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', inputs.version) }}
         run: |
           VERSION="${TAG#v}"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "Not a version: $VERSION"; exit 1; fi
           EXE=$(ls release/*.exe | head -n 1)
-          git archive --format=zip --prefix="khanlabs-agent-${VERSION}/" -o "khanlabs-agent-${VERSION}-source.zip" "$TAG"
+          git archive --format=zip --prefix="khanlabs-agent-${VERSION}/" -o "khanlabs-agent-${VERSION}-source.zip" HEAD
           NOTES_FILE=.github/release-notes/${TAG}.md
           if [ ! -f "$NOTES_FILE" ]; then
             NOTES_FILE=release-notes.md
             printf 'Portable Windows build, plus a source archive.\n' > "$NOTES_FILE"
           fi
           gh release create "$TAG" "$EXE" "khanlabs-agent-${VERSION}-source.zip" \
-            --draft --title "KhanLabs Tiny Agent ${TAG}" --notes-file "$NOTES_FILE"
+            --draft --target "$GITHUB_SHA" --title "KhanLabs Tiny Agent ${TAG}" --notes-file "$NOTES_FILE"
