@@ -198,10 +198,12 @@ function initLedgerView(root: HTMLElement): void {
     statsEl.className = 'rail-entry-stats';
     const count = sessionCountFor(acct.name);
     const lastActive = lastActiveFor(acct.name);
+    // Short enough to fit the compact list; how the account signs in shows as
+    // the key badge on its avatar and in the tooltip.
     statsEl.textContent = count === 0
-      ? `${modeLabel(acct.mode)} · no sessions yet`
-      : `${modeLabel(acct.mode)} · ${count} session${count === 1 ? '' : 's'} · ${relativeTime(lastActive!)}`;
-    statsEl.title = statsEl.textContent;
+      ? 'No sessions yet'
+      : `${count} session${count === 1 ? '' : 's'} · ${relativeTime(lastActive!)}`;
+    statsEl.title = `${modeLabel(acct.mode)} · ${statsEl.textContent}`;
     text.appendChild(nameEl);
     text.appendChild(statsEl);
 

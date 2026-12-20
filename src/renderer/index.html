@@ -442,6 +442,88 @@
     ::-webkit-scrollbar-thumb { background: var(--raised); border-radius: 999px; border: 3px solid var(--paper); }
     ::-webkit-scrollbar-track { background: transparent; }
 
+    /* ---- compact ----
+       Tiny Agent is a desktop tool used beside a terminal, often on a laptop
+       at 125-150% scale, so it runs denser than Amanah's phone-sized rows:
+       same colours, corners and motion, smaller steps. These come last so
+       they win over the sizes above. */
+    .brand-bar { height: 44px; padding: 0 6px; }
+    .brand-name { font-size: 14px; letter-spacing: 4px; }
+    .round-btn { width: 32px; height: 32px; }
+    .round-btn svg { width: 18px; height: 18px; }
+    .win-divider { height: 16px; margin: 0 4px; }
+
+    main.layout { padding: 0 12px; gap: 4px; }
+    .account-rail { width: 236px; gap: 4px; padding-bottom: 10px; }
+    .account-rail.collapsed { width: 52px; }
+    .rail-head { padding: 0; }
+    .rail-fold { width: 30px; height: 30px; }
+    .rail-section-label { font-size: 11px; letter-spacing: 1.2px; padding: 10px 8px 2px; }
+    .rail-entry { padding: 7px 4px 7px 8px; border-radius: 16px; }
+    .account-rail.collapsed .rail-entry { padding: 6px 0; }
+    .rail-entry-top { gap: 10px; }
+    .avatar { width: 32px; height: 32px; }
+    .avatar svg { width: 18px; height: 18px; }
+    .avatar-initials { font-size: 12.5px; }
+    .avatar-badge { width: 15px; height: 15px; right: -4px; bottom: -4px; }
+    .avatar-badge svg { width: 9px; height: 9px; }
+    .rail-entry-name { font-size: 14px; }
+    .rail-entry-actions .round-btn { width: 28px; height: 28px; }
+    .rail-entry-actions .round-btn svg { width: 16px; height: 16px; }
+    .week { height: 18px; gap: 2px; margin: 8px 4px 0 42px; }
+    .week-label { margin: 3px 4px 0 42px; font-size: 11px; }
+    .rail-add { height: 32px; margin-top: 4px; font-size: 13px; }
+    .rail-add svg { width: 16px; height: 16px; }
+    .account-rail.collapsed .rail-add { width: 36px; height: 36px; }
+
+    .ledger { gap: 8px; padding-left: 8px; }
+    .ledger-search-field input[type=text] { height: 36px; padding-left: 38px; font-size: 14px; }
+    .ledger-search-field .icon-search { left: 12px; }
+    .ledger-search-field .icon-search svg { width: 18px; height: 18px; }
+    #ledger-pinned-filter { height: 32px; padding: 0 12px; font-size: 13px; }
+    #ledger-pinned-filter svg { width: 16px; height: 16px; }
+    .ledger-toolbar select, select { height: 32px; font-size: 13px; padding: 0 30px 0 12px; background-position: right 6px center; }
+    .ledger-toolbar .btn-icon { width: 34px; height: 34px; }
+    .ledger-toolbar .btn-icon svg { width: 19px; height: 19px; }
+    .ledger-heading-row { padding: 2px 0 0 10px; gap: 12px; }
+    .ledger-heading { font-size: 18px; }
+    input[type=checkbox] { width: 16px; height: 16px; }
+
+    .session-list { gap: 6px; padding-bottom: 10px; }
+    .session-row { min-height: 56px; padding: 7px 8px 7px 10px; gap: 10px; border-radius: 16px; }
+    .session-title { font-size: 14px; }
+    .session-snippet { margin-top: 0; }
+    .session-meta { margin-top: 2px; font-size: 11.5px; }
+    .pin-mark svg { width: 13px; height: 13px; }
+    .session-actions { gap: 2px; }
+    .session-actions .btn-icon { width: 32px; height: 32px; }
+    .session-actions .btn-icon svg { width: 18px; height: 18px; }
+    .resume-as { font-size: 11.5px; gap: 4px; }
+
+    /* Resume: a tonal pill (accent tint, accent text) instead of a solid fill,
+       so a long list doesn't turn into a column of dark blocks in light mode */
+    .session-row .btn-primary {
+      height: 30px; padding: 0 14px 0 12px; font-size: 13px; gap: 6px;
+      background: color-mix(in srgb, var(--accent) 13%, var(--card)); color: var(--accent);
+    }
+    :root:not([data-theme="dark"]) .session-row .btn-primary { background: color-mix(in srgb, var(--accent) 11%, #FFFFFF); }
+    .session-row .btn-primary svg { width: 16px; height: 16px; margin-left: -2px; }
+
+    .btn { height: 34px; padding: 0 18px; font-size: 13.5px; }
+    .btn-sm { height: 30px; padding: 0 14px; font-size: 13px; }
+    .btn-icon, .btn-sm.btn-icon { width: 34px; height: 34px; padding: 0; }
+    .bulk-toolbar { padding: 4px 4px 4px 14px; border-radius: 20px; font-size: 13px; }
+    .banner { padding: 8px 12px; border-radius: 14px; font-size: 13px; }
+    .empty-state { padding: 32px 20px; border-radius: 20px; }
+    .empty-state-title { font-size: 18px; }
+    .modal-card { padding: 20px; border-radius: 24px; }
+    .modal-title, .panel-header h3 { font-size: 19px; }
+    .panel { padding: 16px 18px 18px; border-radius: 24px; gap: 12px; }
+    .panel-body { gap: 12px; }
+    input[type=text], input[type=password] { height: 40px; font-size: 14px; }
+    footer.about { height: 24px; font-size: 11px; }
+    footer.about .heart svg { width: 12px; height: 12px; }
+
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation: none !important; transition: none !important; }
     }

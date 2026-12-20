@@ -1,15 +1,52 @@
-import { app, BrowserWindow, nativeTheme, shell } from 'electron';
+import { app, BrowserWindow, nativeTheme, screen, shell, type Rectangle } from 'electron';
 import { join } from 'node:path';
 import { registerIpcHandlers } from './ipcHandlers';
 
 let mainWindow: BrowserWindow | null = null;
 
+// The size the app would like, in Windows' scaled pixels (DIPs). On a laptop
+// at 150% scale a 1920x1080 screen is only 1280x720 DIPs, minus the taskbar,
+// so the window is fitted to the work area of the screen it opens on
+// instead, and kept inside it when Windows' scale or resolution changes.
+const PREFERRED = { width: 1040, height: 720 };
+const MINIMUM = { width: 640, height: 460 };
+const SCREEN_MARGIN = 24;
+
+function fittedBounds(workArea: Rectangle): Rectangle {
+  const width = Math.max(MINIMUM.width, Math.min(PREFERRED.width, workArea.width - SCREEN_MARGIN * 2));
+  const height = Math.max(MINIMUM.height, Math.min(PREFERRED.height, workArea.height - SCREEN_MARGIN * 2));
+  return {
+    width: Math.min(width, workArea.width),
+    height: Math.min(height, workArea.height),
+    x: Math.round(workArea.x + (workArea.width - Math.min(width, workArea.width)) / 2),
+    y: Math.round(workArea.y + (workArea.height - Math.min(height, workArea.height)) / 2),
+  };
+}
+
+// If the window no longer fits the screen it is on (the scale went up, the
+// resolution went down, or its screen was unplugged), shrink it and pull it
+// back inside. Never grows it, so a size the user chose stays.
+function keepOnScreen(win: BrowserWindow): void {
+  if (win.isDestroyed() || win.isMaximized() || win.isFullScreen()) return;
+  const bounds = win.getBounds();
+  const { workArea } = screen.getDisplayMatching(bounds);
+  const width = Math.min(bounds.width, workArea.width);
+  const height = Math.min(bounds.height, workArea.height);
+  const x = Math.min(Math.max(bounds.x, workArea.x), workArea.x + workArea.width - width);
+  const y = Math.min(Math.max(bounds.y, workArea.y), workArea.y + workArea.height - height);
+  if (width !== bounds.width || height !== bounds.height || x !== bounds.x || y !== bounds.y) {
+    win.setBounds({ x, y, width, height });
+  }
+}
+
 function createWindow(): void {
+  // Open on the screen the mouse is on, sized for that screen's scale.
+  const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  const initial = fittedBounds(display.workArea);
   mainWindow = new BrowserWindow({
-    width: 1040,
-    height: 780,
-    minWidth: 760,
-    minHeight: 560,
+    ...initial,
+    minWidth: Math.min(MINIMUM.width, display.workArea.width),
+    minHeight: Math.min(MINIMUM.height, display.workArea.height),
     autoHideMenuBar: true,
     // No Windows title bar: the app draws its own top bar with its own
     // minimize / maximize / close buttons (see index.html .win-controls).
@@ -52,6 +89,15 @@ function createWindow(): void {
   mainWindow.on('unmaximize', sendWindowState);
   mainWindow.on('enter-full-screen', sendWindowState);
   mainWindow.on('leave-full-screen', sendWindowState);
+
+  const win = mainWindow;
+  const onDisplayChange = () => keepOnScreen(win);
+  screen.on('display-metrics-changed', onDisplayChange);
+  screen.on('display-removed', onDisplayChange);
+  win.on('closed', () => {
+    screen.removeListener('display-metrics-changed', onDisplayChange);
+    screen.removeListener('display-removed', onDisplayChange);
+  });
 
   mainWindow.loadFile(join(__dirname, '..', 'renderer', 'index.html'));
 }
