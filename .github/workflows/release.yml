@@ -1,0 +1,67 @@
+# Builds the portable Windows .exe on GitHub and puts it on a DRAFT release.
+# Runs when a version tag (v1.2.3) is pushed, or by hand from the Actions tab
+# (by hand it only builds and keeps the .exe as a workflow artifact).
+# A draft release is only visible to people with write access; publish it
+# from the Releases page when it's ready.
+name: Build and release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Test
+        run: pnpm test
+
+      - name: Build the portable .exe
+        # --publish never: electron-builder would otherwise try to publish by
+        # itself when it sees a tag; the release is made below instead.
+        run: |
+          pnpm build
+          pnpm exec electron-builder --win portable --publish never
+
+      - name: Keep the .exe as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tiny-agent-portable
+          path: release/*.exe
+          if-no-files-found: error
+
+      - name: Create the draft release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION="${TAG#v}"
+          EXE=$(ls release/*.exe | head -n 1)
+          git archive --format=zip --prefix="khanlabs-agent-${VERSION}/" -o "khanlabs-agent-${VERSION}-source.zip" "$TAG"
+          NOTES_FILE=.github/release-notes/${TAG}.md
+          if [ ! -f "$NOTES_FILE" ]; then
+            NOTES_FILE=release-notes.md
+            printf 'Portable Windows build, plus a source archive.\n' > "$NOTES_FILE"
+          fi
+          gh release create "$TAG" "$EXE" "khanlabs-agent-${VERSION}-source.zip" \
+            --draft --title "KhanLabs Tiny Agent ${TAG}" --notes-file "$NOTES_FILE"

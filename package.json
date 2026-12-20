@@ -1,6 +1,6 @@
 {
   "name": "khanlabs-tiny-agent",
-  "version": "3.1.1",
+  "version": "3.2.0",
   "private": true,
   "description": "Standalone portable Windows GUI for managing Claude accounts and resuming past Claude Code sessions.",
   "author": "Khan <215552591+KhanLabs@users.noreply.github.com> (https://khanlabs.dev)",
