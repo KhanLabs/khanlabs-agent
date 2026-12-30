@@ -59,7 +59,7 @@ export function registerBackupIpc(hooks: WindowHooks): void {
     if (result.canceled || !result.filePath) return { ok: false, cancelled: true, message: '' };
 
     const config = loadConfig();
-    const { windowBounds: _bounds, windowMaximized: _max, ...appSettings } = config.appSettings;
+    const { windowBounds: _bounds, windowMaximized: _max, windowLayout: _layout, ...appSettings } = config.appSettings;
     const backup = {
       kind: BACKUP_KIND,
       version: 1,

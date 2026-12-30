@@ -23,7 +23,7 @@ let mainWindow: BrowserWindow | null = null;
 // at 150% scale a 1920x1080 screen is only 1280x720 DIPs, minus the taskbar,
 // so the window is fitted to the work area of the screen it opens on
 // instead, and kept inside it when Windows' scale or resolution changes.
-const PREFERRED = { width: 600, height: 820 };
+const PREFERRED = { width: 820, height: 780 };
 const MINIMUM = { width: 420, height: 480 };
 const SCREEN_MARGIN = 24;
 

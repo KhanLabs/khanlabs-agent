@@ -17,6 +17,8 @@ export interface AppSettings {
   /** Reopen where the window was last time. */
   rememberWindow: boolean;
   windowBounds?: { x: number; y: number; width: number; height: number };
+  /** Which default window shape the saved place was made with (see appSettings.ts). */
+  windowLayout?: number;
   windowMaximized: boolean;
   alwaysOnTop: boolean;
   /** An Electron accelerator that brings the window to the front; '' is off. */
@@ -49,6 +51,7 @@ function readAppSettings(raw: unknown): AppSettings {
     terminal: s.terminal === 'wt' || s.terminal === 'powershell' || s.terminal === 'cmd' ? s.terminal : DEFAULT_APP_SETTINGS.terminal,
     rememberWindow: bool('rememberWindow'),
     windowBounds: bounds,
+    windowLayout: typeof s.windowLayout === 'number' ? s.windowLayout : undefined,
     windowMaximized: bool('windowMaximized'),
     alwaysOnTop: bool('alwaysOnTop'),
     hotkey: typeof s.hotkey === 'string' ? s.hotkey : DEFAULT_APP_SETTINGS.hotkey,

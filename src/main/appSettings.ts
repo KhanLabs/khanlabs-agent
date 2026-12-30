@@ -103,11 +103,18 @@ export function updateTray(getWindow: () => BrowserWindow | null, showWindow: ()
 
 // ---------- window place ----------
 
+/**
+ * Bumped when the default window shape changes, so a place saved with the
+ * old shape (3.2.0 opened tall and narrow) is dropped once and the window
+ * opens at the new default size instead.
+ */
+const WINDOW_LAYOUT = 2;
+
 /** The saved place, if it still sits mostly on a connected screen. */
 export function savedBounds(): Rectangle | null {
   const settings = currentAppSettings();
   const saved = settings.windowBounds;
-  if (!settings.rememberWindow || !saved) return null;
+  if (!settings.rememberWindow || !saved || settings.windowLayout !== WINDOW_LAYOUT) return null;
   const display = screen.getDisplayMatching(saved);
   const area = display.workArea;
   const overlapW = Math.min(saved.x + saved.width, area.x + area.width) - Math.max(saved.x, area.x);
@@ -137,8 +144,11 @@ export function trackWindowPlace(win: BrowserWindow): void {
       appSettings: {
         ...settings,
         windowMaximized: maximized,
+        windowLayout: WINDOW_LAYOUT,
         // while maximized, keep the size it restores to
-        windowBounds: maximized ? (settings.windowBounds ?? win.getNormalBounds()) : win.getBounds(),
+        windowBounds: maximized
+          ? (settings.windowLayout === WINDOW_LAYOUT && settings.windowBounds ? settings.windowBounds : win.getNormalBounds())
+          : win.getBounds(),
       },
     });
   };
